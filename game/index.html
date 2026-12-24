@@ -25,10 +25,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 #dialog .who{font-weight:900;color:#ffd166;letter-spacing:.06em}
 #dialog .what{margin-top:4px;font-size:15px;line-height:1.45}
 #dialog .hint{margin-top:8px;font-size:12px;color:#9fd8ef}
-#tideBanner{top:52px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:999px;
-  font-weight:900;font-size:clamp(15px,2.5vw,23px);letter-spacing:.06em;opacity:0;transition:opacity .35s;
+#tideBanner{top:46px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:999px;
+  font-weight:900;font-size:clamp(13px,1.9vw,18px);letter-spacing:.06em;opacity:0;transition:opacity .35s;
   white-space:nowrap;color:#ffe9a8;text-shadow:0 3px 14px #000;pointer-events:none}
-#tideBanner small{display:block;text-align:center;font-size:clamp(11px,1.6vw,14px);color:#dff6ff;letter-spacing:.12em}
+#tideBanner small{display:block;text-align:center;font-size:clamp(10px,1.3vw,12px);color:#dff6ff;letter-spacing:.12em}
 #guide{left:50%;bottom:14px;transform:translateX(-50%);padding:8px 20px;border-radius:999px;
   font-weight:800;font-size:13px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 #guide b{color:#ffd166}
@@ -50,7 +50,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 #panel h2{margin:0 0 10px;color:#ffd166;letter-spacing:.08em}
 #panel .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}
 #bigmap{position:fixed;inset:0;z-index:11;display:none;align-items:center;justify-content:center;background:rgba(3,12,26,.72)}
-#bigmap canvas{width:min(86vmin,880px);height:min(86vmin,880px);border-radius:20px;border:1px solid rgba(140,230,255,.5)}
+#bigmap canvas{width:min(98vw,1280px);height:auto;max-height:96vh;border-radius:20px;border:1px solid rgba(140,230,255,.5)}
 #joy{left:20px;bottom:24px;width:148px;height:148px;border-radius:50%;display:none;touch-action:none;border:2px solid rgba(255,209,102,.55)}
 #joy.active{border-color:#ffd166;box-shadow:0 0 0 4px rgba(255,209,102,.25),0 10px 28px rgba(0,0,0,.42)}
 #joy .dir{position:absolute;font-size:15px;font-weight:900;color:rgba(255,209,102,.9);text-shadow:0 2px 6px #000;pointer-events:none}
@@ -90,12 +90,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
   <div class="kicker">AN OPEN WORLD ARCHIPELAGO</div>
   <h1>NUSANTARA <span>DRIFT</span></h1>
   <div class="twist">The tide redraws the map every dawn.</div>
-  <div class="counts glass"><b>12</b> islands · <b>12</b> port towns · <b>240</b> landmarks · <b>72</b> quests · <b>120</b> treasures<br><b>144</b> tide shrines · <b>48</b> wrecks · <b>24</b> gates · <b>10</b> vessels · <b>240</b> shells · <b>1</b> living sea</div>
+  <div class="counts glass"><b>12</b> islands · <b>12</b> port towns · <b>240</b> landmarks · <b>72</b> quests · <b>120</b> treasures<br><b>144</b> tide shrines · <b>48</b> wrecks · <b>10</b> vessels · <b>24</b> balloons · <b>144</b> festival stalls · <b>1</b> sea serpent</div>
   <div class="row"><button class="btn" id="playBtn">▶ SET SAIL</button><button class="btn alt" id="continueBtn">CONTINUE</button><button class="btn alt" id="howBtn">HOW TO PLAY</button><button class="btn alt" id="gfxBtn">GRAPHICS: HD</button></div>
-  <div class="keys">WASD walk · drag mouse look · SHIFT sprint · SPACE jump · <b>E</b> talk / board vessel · <b>M</b> map · <b>Q</b> quest log<br>LOW TIDE: sandbar roads rise — walk them. HIGH TIDE: they drown — sail over. <b>F</b> fish · 72 townfolk · 24 kites.</div>
+  <div class="keys">WASD walk · drag mouse look · SHIFT sprint · SPACE jump · <b>E</b> talk / board vessel · <b>M</b> map · <b>Q</b> quest log<br>LOW TIDE: sandbar roads rise — walk them. HIGH TIDE: they drown — sail over. <b>F</b> fish · sight Naga Purba the sea serpent.</div>
 </div>
 <div id="panel"><div class="card glass" id="panelCard"></div></div>
-<div id="bigmap"><canvas id="bigmapCanvas" width="880" height="880"></canvas></div>
+<div id="bigmap"><canvas id="bigmapCanvas" width="1280" height="480"></canvas></div>
 <script src="lib/three.min.js"></script>
 <script src="src/game.js"></script>
 </body></html>
