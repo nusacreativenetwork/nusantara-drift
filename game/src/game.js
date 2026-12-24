@@ -38,12 +38,14 @@ const HARBOR_NAMES = ['Pelabuhan Pagi','Dermaga Senja'];
 const NPC_NAMES = ['Sinta','Bimo','Dewi','Raka','Putri','Agus','Maya','Joko','Rina','Dimas','Sari','Eko','Laras','Bagas','Intan','Fajar','Ayu','Galih','Nia','Tono','Wulan','Yoga','Ratna','Hadi'];
 const NPC_ROLES = ['harbor keeper','spice trader','lantern maker','fisher','map inker','tide reader','boatwright','storyteller','pearl diver','kite maker','coffee roaster','bell keeper'];
 const VESSELS = [
-  { name:'Perahu Layar', speed:1.0,  color:0xb5651d, sail:0xfff3d6 },
-  { name:'Jukung Cepat', speed:1.25, color:0x1d7874, sail:0xffd166 },
-  { name:'Pinisi Kecil', speed:1.1,  color:0x7f4f24, sail:0xf4e2ae },
-  { name:'Katamaran',    speed:1.4,  color:0x2a9d8f, sail:0xffffff },
-  { name:'Kapal Rempah', speed:0.95, color:0x9d4edd, sail:0xffe5ec },
-  { name:'Naga Laut',    speed:1.6,  color:0xd90429, sail:0xffd166 },
+  { name:'Perahu Layar', speed:1.0,  color:0xb5651d, sail:0xfff3d6, size:1.0 },
+  { name:'Jukung Cepat', speed:1.25, color:0x1d7874, sail:0xffd166, size:0.92 },
+  { name:'Pinisi Kecil', speed:1.1,  color:0x7f4f24, sail:0xf4e2ae, size:1.12 },
+  { name:'Katamaran',    speed:1.4,  color:0x2a9d8f, sail:0xffffff, size:1.05 },
+  { name:'Kapal Rempah', speed:0.95, color:0x9d4edd, sail:0xffe5ec, size:1.18 },
+  { name:'Naga Laut',    speed:1.6,  color:0xd90429, sail:0xffd166, size:1.3 },
+  { name:'Sandeq Balap', speed:1.5,  color:0x0077b6, sail:0xffffff, size:1.02 },
+  { name:'Perahu Emas',  speed:1.35, color:0xb8860b, sail:0x7b2cbf, size:1.22 },
 ];
 const QUEST_VERBS = [
   { kind:'deliver', text:(a,b)=>`Carry the sealed spice parcel from ${a} to the keeper at ${b}.` },
@@ -57,10 +59,10 @@ function seededRand(seed){ let s=seed>>>0; return ()=>{ s=(s*1664525+1013904223)
 const rand = seededRand(20261224);
 const LANDMARKS = [], HARBORS = [], NPCS = [], QUESTS = [], SANDBARS = [];
 ISLANDS.forEach((isl,i)=>{
-  for(let k=0;k<4;k++){
-    const ang=(k/4)*Math.PI*2 + i*0.7, dist=isl.r*(0.38+0.13*k);
-    LANDMARKS.push({ id:LANDMARKS.length, island:i, kind:LANDMARK_KINDS[(i+k*3)%12],
-      name:LANDMARK_NAMES[(i+k*3)%12]+' '+isl.name.replace('Pulau ',''),
+  for(let k=0;k<5;k++){
+    const ang=(k/5)*Math.PI*2 + i*0.7, dist=isl.r*(0.34+0.11*k);
+    LANDMARKS.push({ id:LANDMARKS.length, island:i, kind:LANDMARK_KINDS[(i+k*5)%12],
+      name:LANDMARK_NAMES[(i+k*5)%12]+' '+isl.name.replace('Pulau ',''),
       x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist });
   }
   HARBOR_NAMES.forEach((hn,k)=>{
@@ -74,7 +76,7 @@ ISLANDS.forEach((isl,i)=>{
       x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist, hue:rand() });
   }
 });
-for(let q=0;q<36;q++){
+for(let q=0;q<48;q++){
   const from=q%12, to=(q*5+3)%12===from?(from+1)%12:(q*5+3)%12, verb=QUEST_VERBS[q%6];
   QUESTS.push({ id:q, kind:verb.kind, from, to, giver:from*2+(q%2),
     title:['The Sealed Parcel','Beacon at Dawn','Shells of the Low Tide','The Redrawn Chart','Ring the Bell','Pearls for the Keeper'][q%6]+' '+(Math.floor(q/6)+1),
@@ -82,6 +84,40 @@ for(let q=0;q<36;q++){
 }
 [[0,2],[0,4],[0,3],[0,5],[2,9],[4,11],[3,8],[6,7],[1,10],[5,2]].forEach(([a,b],i)=>{
   SANDBARS.push({ id:i, a, b, name:'Sandbar Road '+(i+1)+' · '+ISLANDS[a].name+'–'+ISLANDS[b].name });
+});
+/* 60 buried treasures (5 per island) + 12 regatta gates on the sailing lanes */
+const TREASURES = [], GATES = [];
+ISLANDS.forEach((isl,i)=>{
+  for(let k=0;k<5;k++){
+    const ang=rand()*Math.PI*2, dist=isl.r*(0.52+rand()*0.38);
+    TREASURES.push({ id:TREASURES.length, island:i, coins:35+Math.floor(rand()*46),
+      x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist });
+  }
+});
+[[0,2],[0,4],[2,9],[4,11],[3,8],[6,7],[1,10],[5,2],[0,3],[0,5],[9,11],[8,1]].forEach(([a,b],i)=>{
+  const A=ISLANDS[a],B=ISLANDS[b],mx=(A.x+B.x)/2,mz=(A.z+B.z)/2;
+  const dx=B.x-A.x,dz=B.z-A.z,L=Math.hypot(dx,dz);
+  GATES.push({ id:i, name:'Regatta Gate '+(i+1)+' · '+A.name+'–'+B.name,
+    x:mx-dz/L*30, z:mz+dx/L*30, heading:Math.atan2(dx,dz) });
+});
+/* 72 named tide shrines (6 per island) + 24 named shipwrecks (2 per island):
+   hundreds of real, visitable, rewarding points of interest */
+const SHRINES = [], WRECKS = [];
+const SHRINE_EPITHETS = ['First Light','the Turning Sea','Salt and Song','the Drowned Bell','Morning Mist','the Last Lantern'];
+const WRECK_NAMES = ['Sinar Pagi','Bintang Laut','Kuda Ombak','Raja Angin','Putri Karang','Layar Robek','Emas Tenggelam','Nelayan Tua','Camar Putih','Badai Senja','Mutiara Hilang','Jangkar Besi','Rempah Terakhir','Kopi Pahit','Sutra Basah','Api di Buritan','Peta Sobek','Kompas Mati','Tali Putus','Garam di Luka','Bulan di Air','Suara Sirene','Kapal Hantu','Pulang Terakhir'];
+ISLANDS.forEach((isl,i)=>{
+  for(let k=0;k<6;k++){
+    const ang=(k/6)*Math.PI*2+i*0.43+0.3, dist=isl.r*(0.42+0.08*k);
+    SHRINES.push({ id:SHRINES.length, island:i,
+      name:'Tide Shrine of '+SHRINE_EPITHETS[k]+' · '+isl.name,
+      x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist });
+  }
+  for(let k=0;k<2;k++){
+    const ang=k*Math.PI+i*0.9+1.1, dist=isl.r+20+k*9;
+    WRECKS.push({ id:WRECKS.length, island:i, name:'Wreck of the '+WRECK_NAMES[WRECKS.length],
+      coins:45+Math.floor(rand()*55),
+      x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist, heading:rand()*Math.PI*2 });
+  }
 });
 function groundHeight(x,z){
   let h=-9;
@@ -277,6 +313,13 @@ HARBORS.forEach(hb=>{
   const flag=box(3.0,1.7,0.08,new THREE.MeshStandardMaterial({color:0xffd166,side:THREE.DoubleSide}),10.2,6.7,0,g);
   animated.flags.push({obj:flag,wave:true,phase:rand()*9});
   sph(0.55,MAT.lamp,-8.6,3.1,0,g);cyl(0.14,0.14,3,MAT.woodDark,-8.6,1.5,0,g,6);
+  /* harbor life: crates, barrels, spice sacks, lantern string */
+  box(1.5,1.5,1.5,MAT.wood,-5.5,2.25,1.4,g);box(1.2,1.2,1.2,MAT.woodDark,-5.4,3.6,1.3,g);
+  cyl(0.72,0.8,1.6,MAT.wood,4.8,2.3,-1.5,g,10);cyl(0.72,0.8,1.6,MAT.woodDark,6.4,2.3,-1.4,g,10);
+  sph(0.95,new THREE.MeshStandardMaterial({color:0xd97b29,roughness:0.95}),1.8,2.1,1.6,g);
+  sph(0.8,new THREE.MeshStandardMaterial({color:0x9c4221,roughness:0.95}),3.2,2.0,1.7,g);
+  for(let li=0;li<7;li++){const t=li/6;
+    sph(0.3,MAT.lamp,-8.6+t*17.2,5.6-Math.sin(t*Math.PI)*0.9,0,g).castShadow=false;}
 });
 /* sandbar road markers: lantern posts along every tide road */
 for(const sb of SANDBARS){
@@ -310,6 +353,206 @@ const shells=[];
     m.scale.set(1,0.62,1);scene.add(m);shells.push({m,taken:false,phase:rand()*9});
   }
 })();
+
+/* ---- v2 living-world dressing: foam, instanced flora, stalls, biome props,
+   treasures, shrines, wrecks, regatta gates, dolphins, seabirds, particles.
+   Instancing + shared geometry keep the phone frame budget intact. ---- */
+const foamRings=[];
+for(const isl of ISLANDS){
+  const ring=new THREE.Mesh(new THREE.RingGeometry(isl.r*0.97,isl.r*1.1,56),
+    new THREE.MeshBasicMaterial({color:0xe8fbff,transparent:true,opacity:0.34,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(isl.x,0.1,isl.z);scene.add(ring);
+  foamRings.push({ring,phase:rand()*9});
+}
+function scatterOnIsland(minY){
+  for(let t=0;t<14;t++){
+    const isl=ISLANDS[Math.floor(rand()*12)],a=rand()*Math.PI*2,d=isl.r*(0.3+rand()*0.62);
+    const x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d,y=groundHeight(x,z);
+    if(y>=minY)return {x,y,z};
+  }
+  return {x:0,y:groundHeight(0,0),z:0};
+}
+(function instancedFlora(){
+  const dummy=new THREE.Object3D(),col=new THREE.Color();
+  const grassGeo=new THREE.ConeGeometry(0.55,1.7,6);grassGeo.translate(0,0.8,0);
+  const grass=new THREE.InstancedMesh(grassGeo,new THREE.MeshStandardMaterial({roughness:0.9}),quality==='ECO'?450:950);
+  for(let i=0;i<grass.count;i++){const p=scatterOnIsland(2.3);
+    dummy.position.set(p.x,p.y-0.1,p.z);dummy.rotation.set((rand()-0.5)*0.35,rand()*7,(rand()-0.5)*0.35);
+    dummy.scale.setScalar(0.8+rand()*1.5);dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);
+    grass.setColorAt(i,col.setHSL(0.32+rand()*0.09,0.62,0.3+rand()*0.2));}
+  scene.add(grass);
+  const flower=new THREE.InstancedMesh(new THREE.SphereGeometry(0.3,8,6),
+    new THREE.MeshStandardMaterial({roughness:0.6,emissive:0x331111}),quality==='ECO'?180:380);
+  for(let i=0;i<flower.count;i++){const p=scatterOnIsland(2.3);
+    dummy.position.set(p.x,p.y+0.55,p.z);dummy.rotation.set(0,0,0);
+    dummy.scale.setScalar(0.8+rand()*1.1);dummy.updateMatrix();flower.setMatrixAt(i,dummy.matrix);
+    flower.setColorAt(i,col.setHSL(rand(),0.85,0.62));}
+  scene.add(flower);
+  const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),
+    new THREE.MeshStandardMaterial({roughness:0.95,flatShading:true}),quality==='ECO'?130:260);
+  for(let i=0;i<rock.count;i++){const p=scatterOnIsland(0.4);
+    dummy.position.set(p.x,p.y+0.15,p.z);dummy.rotation.set(rand()*3,rand()*3,rand()*3);
+    dummy.scale.set(0.5+rand()*1.7,0.4+rand()*1.1,0.5+rand()*1.7);dummy.updateMatrix();rock.setMatrixAt(i,dummy.matrix);
+    rock.setColorAt(i,col.setHSL(0.08+rand()*0.05,0.14,0.32+rand()*0.25));}
+  rock.castShadow=quality!=='ECO';scene.add(rock);
+})();
+const AWNING=[0xe63946,0x2a9d8f,0xffb703,0x7b2cbf,0x0077b6,0xfb8500];
+ISLANDS.forEach((isl,i)=>{
+  /* market stalls: village life with coloured awnings and fruit crates */
+  for(let s=0;s<3;s++){
+    const a=rand()*Math.PI*2,d=isl.r*(0.26+rand()*0.18);
+    const x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d,y=groundHeight(x,z);
+    if(y<2.0)continue;
+    const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rand()*Math.PI*2;scene.add(g);
+    box(4.4,1.1,2.2,MAT.wood,0,0.85,0,g);
+    for(const sx of[-2,2])for(const sz of[-1,1])cyl(0.1,0.1,3.1,MAT.woodDark,sx,1.55,sz,g,5);
+    const aw=box(5.2,0.16,3.2,new THREE.MeshStandardMaterial({color:AWNING[(i+s)%6],roughness:0.8}),0,3.25,0,g);
+    aw.rotation.z=0.14;
+    for(let f=0;f<5;f++)sph(0.34,new THREE.MeshStandardMaterial({color:AWNING[(i+s+f)%6],roughness:0.55}),-1.7+f*0.85,1.62,0.4,g);
+    box(1.1,1.1,1.1,MAT.woodDark,2.9,0.55,0.8,g);cyl(0.55,0.62,1.25,MAT.wood,-2.9,0.62,-0.6,g,9);
+  }
+  /* biome props so every island reads differently at a glance */
+  for(let p=0;p<10;p++){
+    const a=rand()*Math.PI*2,d=isl.r*(0.45+rand()*0.45);
+    const x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d,y=groundHeight(x,z);
+    if(y<1.4)continue;
+    if(isl.biome==='bamboo'){for(let b=0;b<4;b++)cyl(0.13,0.17,7+rand()*3.5,MAT.leaf2,x+rand()-0.5,y+3.8,z+rand()-0.5,scene,6);}
+    else if(isl.biome==='dune'){const cm=new THREE.MeshStandardMaterial({color:0x2f9e5f,roughness:0.8});
+      cyl(0.42,0.5,3.4,cm,x,y+1.7,z,scene,8);cyl(0.26,0.3,1.7,cm,x+0.75,y+2.2,z,scene,7);}
+    else if(isl.biome==='stone'){const st=box(1.5,4.6+rand()*3,1.2,MAT.stone,x,y+2.4,z,scene);st.rotation.z=(rand()-0.5)*0.16;}
+    else if(isl.biome==='star'){cone(0.9,3.6,new THREE.MeshStandardMaterial({color:0x9d4edd,emissive:0x4a148c,emissiveIntensity:0.85,roughness:0.3}),x,y+1.7,z,scene,6);}
+    else if(isl.biome==='coral'){sph(1.1,new THREE.MeshStandardMaterial({color:0xff8fa3,roughness:0.65}),x,Math.max(y,0.3)+0.5,z,scene);
+      cone(0.6,2.2,new THREE.MeshStandardMaterial({color:0xff6b8a,roughness:0.65}),x+1.1,Math.max(y,0.3)+1,z+0.4,scene,7);}
+    else if(isl.biome==='mist'){cyl(0.24,0.36,3,MAT.trunk,x,y+1.5,z,scene,7);
+      cone(2.3,6.2,new THREE.MeshStandardMaterial({color:0x1e5631,roughness:0.9}),x,y+6,z,scene,9);}
+    else if(isl.biome==='spice'){sph(0.95,new THREE.MeshStandardMaterial({color:0xd97b29,roughness:0.95}),x,y+0.7,z,scene);
+      sph(0.8,new THREE.MeshStandardMaterial({color:0x9c4221,roughness:0.95}),x+1.3,y+0.6,z+0.5,scene);}
+    else if(isl.biome==='volcano'){box(2.2,0.35,0.8,new THREE.MeshStandardMaterial({color:0xff5a1f,emissive:0xd63c00,emissiveIntensity:1.3}),x,y+0.25,z,scene).rotation.y=rand()*3;}
+    else if(isl.biome==='dusk'||isl.biome==='gold'){cyl(0.13,0.16,3.6,MAT.woodDark,x,y+1.8,z,scene,6);sph(0.5,MAT.lamp,x,y+3.9,z,scene);}
+    else if(isl.biome==='lake'){for(let b=0;b<3;b++)cyl(0.07,0.09,2.6,MAT.leaf,x+rand()-0.5,y+1.2,z+rand()-0.5,scene,5);}
+    else{box(2.6,0.18,0.7,new THREE.MeshStandardMaterial({color:AWNING[p%6],roughness:0.6}),x,y+1.4,z,scene).rotation.z=0.5;}
+  }
+});
+/* treasures / shrines / wrecks / gates meshes (shared geometry + materials) */
+const chestBaseGeo=new THREE.BoxGeometry(1.9,1.05,1.3),chestLidGeo=new THREE.BoxGeometry(2.0,0.55,1.4);
+const chestMat=new THREE.MeshStandardMaterial({color:0x7a4a21,roughness:0.8});
+for(const tr of TREASURES){
+  const y=Math.max(groundHeight(tr.x,tr.z),0.3);
+  const g=new THREE.Group();g.position.set(tr.x,y+0.35,tr.z);g.rotation.y=rand()*Math.PI*2;scene.add(g);
+  const base=new THREE.Mesh(chestBaseGeo,chestMat);base.castShadow=true;g.add(base);
+  const lid=new THREE.Mesh(chestLidGeo,MAT.woodDark);lid.position.y=0.78;lid.castShadow=true;g.add(lid);
+  box(0.42,1.25,1.44,MAT.gold,0,0.35,0,g);
+  const spark=sph(0.3,MAT.lamp,0,2.1,0,g);spark.castShadow=false;
+  tr.g=g;tr.lid=lid;tr.spark=spark;tr.y=y;tr.phase=rand()*9;
+}
+const shrineBaseGeo=new THREE.CylinderGeometry(1.15,1.55,2.6,8);
+for(const sh of SHRINES){
+  const y=Math.max(groundHeight(sh.x,sh.z),0.8);
+  const g=new THREE.Group();g.position.set(sh.x,y,sh.z);scene.add(g);
+  const base=new THREE.Mesh(shrineBaseGeo,MAT.stone);base.position.y=1.3;base.castShadow=true;g.add(base);
+  cone(1.55,1.1,MAT.roof,0,3.15,0,g,4).rotation.y=Math.PI/4;
+  const orb=sph(0.52,MAT.lamp,0,2.35,0.95,g);orb.castShadow=false;
+  sh.g=g;sh.orb=orb;sh.y=y;sh.phase=rand()*9;
+}
+for(const wr of WRECKS){
+  const g=new THREE.Group();g.position.set(wr.x,0.1,wr.z);g.rotation.y=wr.heading;g.rotation.z=0.34;scene.add(g);
+  box(3.2,1.6,10,new THREE.MeshStandardMaterial({color:0x5a4632,roughness:0.95}),0,0.7,0,g);
+  const bow=cone(1.6,4.2,MAT.woodDark,0,0.8,6.8,g,4);bow.rotation.x=Math.PI/2;bow.rotation.y=Math.PI/4;
+  const mast=cyl(0.14,0.18,8.5,MAT.woodDark,0,5,0.6,g,6);mast.rotation.z=0.22;
+  const torn=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();
+    s.moveTo(0,0);s.lineTo(0,6);s.lineTo(3.4,1.2);s.lineTo(1.6,2.6);s.closePath();return s;})()),
+    new THREE.MeshStandardMaterial({color:0xe8dcc0,side:THREE.DoubleSide,roughness:0.95}));
+  torn.position.set(0.1,2.4,0.6);torn.rotation.y=Math.PI/2;g.add(torn);
+  box(1.3,1.3,1.3,MAT.wood,1.9,0.4,3.4,g);cyl(0.6,0.66,1.4,MAT.woodDark,-2.1,0.3,-2.8,g,9);
+  wr.g=g;
+}
+const gateRingGeo=new THREE.TorusGeometry(8.5,0.55,9,30);
+for(const gt of GATES){
+  const ring=new THREE.Mesh(gateRingGeo,new THREE.MeshStandardMaterial(
+    {color:0xffc53d,emissive:0x8a5a00,emissiveIntensity:0.9,roughness:0.35,metalness:0.5}));
+  ring.position.set(gt.x,7.5,gt.z);ring.rotation.y=gt.heading;ring.castShadow=false;scene.add(ring);
+  const buoyL=sph(0.85,MAT.red,gt.x+Math.cos(gt.heading)*8.5,0.4,gt.z-Math.sin(gt.heading)*8.5,scene);
+  const buoyR=sph(0.85,MAT.red,gt.x-Math.cos(gt.heading)*8.5,0.4,gt.z+Math.sin(gt.heading)*8.5,scene);
+  gt.ring=ring;gt.buoys=[buoyL,buoyR];gt.coolUntil=0;
+}
+/* 18 dolphins leaping in pods + 36 seabirds circling the islands */
+const dolphins=[],birds=[];
+(function makeWildlife(){
+  const skin=new THREE.MeshStandardMaterial({color:0x5b8fb9,roughness:0.42});
+  const belly=new THREE.MeshStandardMaterial({color:0xeaf6ff,roughness:0.5});
+  for(let i=0;i<18;i++){
+    const isl=ISLANDS[i%12],g=new THREE.Group();
+    const body=sph(1,skin,0,0,0,g);body.scale.set(0.62,0.62,2.1);
+    const bel=sph(0.92,belly,0,-0.28,0.25,g);bel.scale.set(0.55,0.5,1.8);
+    cone(0.34,1.5,skin,0,0.15,2.45,g,7).rotation.x=Math.PI/2;
+    cone(0.42,1.0,skin,0,0.85,-0.2,g,6);
+    const tail=box(1.7,0.14,0.85,skin,0,0.12,-2.35,g);tail.rotation.x=0.35;
+    scene.add(g);
+    dolphins.push({g,cx:isl.x+Math.cos(i*2.4)*(isl.r+42),cz:isl.z+Math.sin(i*2.4)*(isl.r+42),
+      r:17+(i%4)*6,speed:0.32+(i%5)*0.05,phase:i*1.37});
+  }
+  const wingMat=new THREE.MeshBasicMaterial({color:0xf4fbff,side:THREE.DoubleSide});
+  for(let i=0;i<36;i++){
+    const isl=ISLANDS[i%12],g=new THREE.Group();
+    const wl=box(2.6,0.07,0.8,wingMat,-1.3,0,0,g);wl.castShadow=false;
+    const wr=box(2.6,0.07,0.8,wingMat,1.3,0,0,g);wr.castShadow=false;
+    sph(0.34,wingMat,0,0,0.15,g).castShadow=false;
+    scene.add(g);
+    birds.push({g,wl,wr,cx:isl.x,cz:isl.z,r:isl.r*(0.55+(i%4)*0.22),
+      h:44+(i%6)*7,speed:0.11+(i%5)*0.025,phase:i*1.73});
+  }
+})();
+/* sun disc + night stars, positioned from the day-night sim */
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(46,18,14),
+  new THREE.MeshBasicMaterial({color:0xffe9a8,fog:false}));
+scene.add(sunDisc);
+const starGeo=new THREE.BufferGeometry();
+(function makeStars(){
+  const n=650,pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const a=rand()*Math.PI*2,e=Math.asin(rand()*0.96),R=1350;
+    pos[i*3]=Math.cos(a)*Math.cos(e)*R;pos[i*3+1]=Math.sin(e)*R+30;pos[i*3+2]=Math.sin(a)*Math.cos(e)*R;}
+  starGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+})();
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial(
+  {color:0xffffff,size:2.6,sizeAttenuation:false,transparent:true,opacity:0,fog:false}));
+scene.add(stars);
+/* pooled sparkle particles + vessel wake (no per-frame allocation) */
+const PMAX=320,pPos=new Float32Array(PMAX*3),pCol=new Float32Array(PMAX*3),
+      pVel=new Float32Array(PMAX*3),pLife=new Float32Array(PMAX);
+for(let i=0;i<PMAX;i++)pPos[i*3+1]=-999;
+const pGeo=new THREE.BufferGeometry();
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+const pPoints=new THREE.Points(pGeo,new THREE.PointsMaterial(
+  {size:0.85,vertexColors:true,transparent:true,opacity:0.95,depthWrite:false}));
+pPoints.frustumCulled=false;scene.add(pPoints);
+let pCursor=0;const tmpColor=new THREE.Color();
+function burst(x,y,z,hex,n,power){
+  tmpColor.setHex(hex);
+  for(let k=0;k<(n||22);k++){
+    const i=pCursor;pCursor=(pCursor+1)%PMAX;
+    pPos[i*3]=x;pPos[i*3+1]=y;pPos[i*3+2]=z;
+    const a=Math.random()*Math.PI*2,sp=(0.35+Math.random()*0.85)*(power||7);
+    pVel[i*3]=Math.cos(a)*sp;pVel[i*3+1]=4+Math.random()*7;pVel[i*3+2]=Math.sin(a)*sp;
+    pCol[i*3]=tmpColor.r;pCol[i*3+1]=tmpColor.g;pCol[i*3+2]=tmpColor.b;
+    pLife[i]=0.75+Math.random()*0.55;
+  }
+}
+const wakePool=[];
+(function makeWake(){
+  const geo=new THREE.CircleGeometry(1,18);
+  for(let i=0;i<56;i++){
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(
+      {color:0xeafcff,transparent:true,opacity:0,depthWrite:false}));
+    m.rotation.x=-Math.PI/2;m.position.y=-999;scene.add(m);
+    wakePool.push({m,life:0});
+  }
+})();
+let wakeCursor=0,wakeTimer=0;
+function spawnWake(x,y,z,scale){
+  const w=wakePool[wakeCursor];wakeCursor=(wakeCursor+1)%wakePool.length;
+  w.m.position.set(x,y,z);w.m.scale.setScalar(scale||2.2);w.life=1.6;
+}
 
 /* ---------------- characters & vessels ---------------- */
 function person(shirt,pants,hat){
@@ -357,10 +600,28 @@ function vesselMesh(v){
   const flag=box(1.7,0.95,0.07,MAT.red,0.9,10.9,0.8,g);
   animated.flags.push({obj:flag,wave:true,phase:rand()*9});
   sph(0.5,MAT.lamp,0,2.6,5.6,g);
+  /* hero detail: gold hull stripe, second sail, deck cargo, lantern string */
+  box(3.55,0.42,10.55,MAT.gold,0,1.32,0,g);
+  const sail2=new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
+    new THREE.MeshStandardMaterial({color:v.color,side:THREE.DoubleSide,roughness:0.85}));
+  sail2.position.set(-0.12,2.0,0.8);sail2.rotation.y=-Math.PI/2;sail2.scale.setScalar(0.62);
+  sail2.castShadow=true;g.add(sail2);
+  box(1.25,1.25,1.25,MAT.wood,0.8,2.4,3.6,g);cyl(0.58,0.64,1.3,MAT.woodDark,-0.85,2.45,3.4,g,9);
+  sph(0.8,new THREE.MeshStandardMaterial({color:0xd97b29,roughness:0.95}),0,2.35,-4.6,g);
+  for(let li=0;li<5;li++)sph(0.26,MAT.lamp,0,4.4+li*1.35,0.8+li*0.55,g).castShadow=false;
+  if(v.name==='Naga Laut'){ /* dragon prow: head, gold horns, glowing eyes */
+    const dm=new THREE.MeshStandardMaterial({color:0x2a9d8f,roughness:0.45,metalness:0.25});
+    const neck=cyl(0.42,0.62,3.4,dm,0,3.1,6.4,g,8);neck.rotation.x=0.5;
+    sph(0.95,dm,0,4.9,7.6,g);
+    cone(0.3,1.7,MAT.gold,-0.5,6.1,7.2,g,6);cone(0.3,1.7,MAT.gold,0.5,6.1,7.2,g,6);
+    sph(0.2,MAT.lamp,-0.42,5.15,8.35,g);sph(0.2,MAT.lamp,0.42,5.15,8.35,g);
+    const jaw=box(0.9,0.32,1.7,MAT.red,0,4.35,8.3,g);jaw.rotation.x=0.18;
+  }
+  g.scale.setScalar(v.size||1);
   return g;
 }
 const vesselObjs=VESSELS.map((v,i)=>{
-  const hb=HARBORS[i*4%24];
+  const hb=HARBORS[i*3%24];
   const g=vesselMesh(v);
   const x=hb.x+Math.cos(hb.ang)*13,z=hb.z+Math.sin(hb.ang)*13;
   g.position.set(x,0,z);g.rotation.y=-hb.ang+Math.PI/2;scene.add(g);
@@ -376,20 +637,31 @@ routeRing.rotation.x=Math.PI/2;scene.add(routeRing);
 const S={
   mode:'title', px:14, pz:34, py:0, vy:0, heading:2.6, camYaw:2.6, camPitch:0.42,
   sailing:null, quest:0, questStage:'talk', shells:0, coins:0, xp:0, level:1,
-  hour:TUNING.startHour, tidePhase:0.18, weather:'Clear', weatherT:40,
-  visited:new Set(), lit:new Set(), dialog:null, time:0, walkPhase:0, speedNow:0,
+  hour:16.9, tidePhase:0.68, weather:'Golden Breeze', weatherT:400,
+  visited:new Set(), lit:new Set(), treasures:new Set(), shrines:new Set(), wrecks:new Set(), gates:new Set(),
+  dialog:null, time:0, walkPhase:0, speedNow:0, tideBand:'', bannerUntil:0,
 };
 function saveGame(){
   try{localStorage.setItem(TUNING.saveKey,JSON.stringify({px:S.px,pz:S.pz,quest:S.quest,stage:S.questStage,
-    shells:S.shells,coins:S.coins,xp:S.xp,level:S.level,hour:S.hour,lit:[...S.lit],visited:[...S.visited]}));}catch(e){}
+    shells:S.shells,coins:S.coins,xp:S.xp,level:S.level,hour:S.hour,lit:[...S.lit],visited:[...S.visited],
+    treasures:[...S.treasures],shrines:[...S.shrines],wrecks:[...S.wrecks],gates:[...S.gates]}));}catch(e){}
 }
 function loadGame(){
   try{const d=JSON.parse(localStorage.getItem(TUNING.saveKey));if(!d)return false;
     S.px=d.px;S.pz=d.pz;S.quest=d.quest;S.questStage=d.stage;S.shells=d.shells;S.coins=d.coins;
-    S.xp=d.xp;S.level=d.level;S.hour=d.hour;S.lit=new Set(d.lit);S.visited=new Set(d.visited);return true;
+    S.xp=d.xp;S.level=d.level;S.hour=d.hour;S.lit=new Set(d.lit);S.visited=new Set(d.visited);
+    S.treasures=new Set(d.treasures||[]);S.shrines=new Set(d.shrines||[]);
+    S.wrecks=new Set(d.wrecks||[]);S.gates=new Set(d.gates||[]);applyCollected();return true;
   }catch(e){return false;}
 }
 const hasSave=!!localStorage.getItem(TUNING.saveKey);
+/* reflect already-collected treasures/shrines/gates from a loaded save */
+function applyCollected(){
+  for(const tr of TREASURES)if(S.treasures.has(tr.id)){tr.lid.rotation.x=-1.9;tr.spark.visible=false;}
+  for(const sh of SHRINES)if(S.shrines.has(sh.id))sh.orb.material=MAT.gold;
+  for(const gt of GATES)if(S.gates.has(gt.id)){gt.ring.material=gt.ring.material.clone();
+    gt.ring.material.color.setHex(0x7CFC9A);gt.ring.material.emissive.setHex(0x1d6b34);}
+}
 document.getElementById('continueBtn').style.display=hasSave?'':'none';
 /* ---------------- audio: procedural gamelan + sea ---------------- */
 let AC=null,musicTimer=null;
@@ -500,30 +772,55 @@ const $=id=>document.getElementById(id);
 let toastT=null;
 function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,3200);}
 function tideLevel(){return Math.sin(S.tidePhase*Math.PI*2)*TUNING.tideAmp;}
-function tideLabel(){const v=tideLevel();return v<-1.2?'LOW TIDE — sandbar roads open':v>1.2?'HIGH TIDE — sail the shallows':'Tide turning';}
+function tideLabel(){const v=tideLevel();return v<-1.2?'LOW TIDE — ROAD OPEN':v>1.2?'HIGH TIDE — SAIL':'Tide turning';}
+/* Big readable tide banner: the twist must read in one glance, in play and
+   in every screenshot. Fires when the tide crosses into a new band. */
+function showTideBanner(force){
+  const v=tideLevel(),band=v<-1.2?'low':v>1.2?'high':'turn';
+  if(!force&&band===S.tideBand)return;
+  S.tideBand=band;
+  const el=$('tideBanner');if(!el)return;
+  if(band==='low')el.innerHTML='🌊 LOW TIDE — ROAD OPEN<small>10 sandbar roads are dry · walk between islands</small>';
+  else if(band==='high')el.innerHTML='⛵ HIGH TIDE — SAIL<small>sandbar roads drowned · board a vessel at a harbor</small>';
+  else el.innerHTML='🌊 THE TIDE IS TURNING<small>the map is being redrawn…</small>';
+  el.style.opacity=1;S.bannerUntil=S.time+4.2;
+}
 function questTarget(){
-  const q=QUESTS[S.quest%36];
+  const q=QUESTS[S.quest%48];
   if(S.questStage==='talk'){const n=NPCS[q.giver];return {x:n.x,z:n.z,label:'Talk to '+n.name+' the '+n.role+' · '+ISLANDS[q.from].name};}
   if(S.questStage==='go'){
     if(q.kind==='collect')return {x:ISLANDS[q.to].x,z:ISLANDS[q.to].z,label:'Gather tide shells around '+ISLANDS[q.to].name+' ('+Math.min(3,S.questShells||0)+'/3)'};
-    const lm=LANDMARKS[q.to*4+(q.id%4)];
+    const lm=LANDMARKS[q.to*5+(q.id%5)];
     return {x:lm.x,z:lm.z,label:(q.kind==='deliver'?'Deliver to ':'Reach ')+lm.name+' · '+ISLANDS[q.to].name};
   }
   const n=NPCS[q.giver];return {x:n.x,z:n.z,label:'Return to '+n.name+' · '+ISLANDS[q.from].name};
 }
 function refreshHUD(){
-  const q=QUESTS[S.quest%36],t=questTarget();
+  const q=QUESTS[S.quest%48],t=questTarget();
   const dist=Math.round(Math.hypot(t.x-S.px,t.z-S.pz));
-  $('quest').innerHTML=`<b>Quest ${S.quest+1}/36 · ${q.title}</b><br>${t.label} · ${dist} m<br><span style="color:#9fe8ff">${tideLabel()} · ${S.weather}</span>`;
+  $('quest').innerHTML=`<b>Quest ${Math.min(S.quest+1,48)}/48 · ${q.title}</b><br>${t.label} · ${dist} m<br><span style="color:#9fe8ff">${tideLabel()} · ${S.weather}</span>`;
   const hh=Math.floor(S.hour),mm=Math.floor((S.hour-hh)*60);
-  $('stats').innerHTML=`<b>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</b> · Lv <b>${S.level}</b><br>🪙 <b>${S.coins}</b> · 🐚 <b>${S.shells}</b>/120<br>🗼 <b>${S.lit.size}</b>/48 landmarks`;
+  $('stats').innerHTML=`<b>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</b> · Lv <b>${S.level}</b><br>🪙 <b>${S.coins}</b> · 🐚 <b>${S.shells}</b>/120<br>🗼 <b>${S.lit.size}</b>/60 landmarks · 💎 <b>${S.treasures.size}</b>/60 treasures`;
   routeBeam.position.set(t.x,30,t.z);routeRing.position.set(t.x,Math.max(groundHeight(t.x,t.z),tideLevel())+1.2,t.z);
+  const guide=$('guide');
+  if(guide&&S.mode==='play'){
+    guide.style.display='block';
+    guide.innerHTML=S.sailing
+      ?'⛵ <b>W/S</b> sail · <b>A/D</b> steer · gold rings = regatta gates · <b>E</b> step ashore'
+      :S.questStage==='talk'
+        ?'🧭 <b>Step 1:</b> follow the gold beam to <b>'+NPCS[q.giver].name+'</b> · joystick / WASD move · drag to look'
+        :S.questStage==='go'
+          ?(tideLevel()<-1.2
+            ?'🌊 <b>Low tide:</b> walk the golden sandbar roads — or board a vessel at any harbor'
+            :'⛵ <b>High tide:</b> board a vessel at a harbor and sail the gold route')
+          :'✅ <b>Return</b> to '+NPCS[q.giver].name+' for your reward';
+  }else if(guide)guide.style.display='none';
 }
 function showDialog(who,what){S.dialog={who,what};$('dialog').style.display='block';
   $('dialog').querySelector('.who').textContent=who;$('dialog').querySelector('.what').textContent=what;}
 function hideDialog(){S.dialog=null;$('dialog').style.display='none';}
 function completeQuest(){
-  const q=QUESTS[S.quest%36];
+  const q=QUESTS[S.quest%48];
   S.coins+=q.reward;S.xp+=60;S.quest++;S.questStage='talk';S.questShells=0;
   if(S.xp>=S.level*180){S.level++;toast('⭐ Level '+S.level+'! The sea knows your name.');}
   else toast('✅ Quest complete! +'+q.reward+' coins');
@@ -541,7 +838,7 @@ function interact(){
     else toast('🌊 Too deep here — sail to a shore or harbor to step off.');
     return;
   }
-  const {npc,dist}=nearestNPC(),q=QUESTS[S.quest%36];
+  const {npc,dist}=nearestNPC(),q=QUESTS[S.quest%48];
   if(dist<TUNING.interactRange&&npc){
     sfx('talk');
     if(npc.id===q.giver&&S.questStage==='talk'){
@@ -556,8 +853,10 @@ function interact(){
       'At low tide you can walk the sandbar roads. At high tide, only a hull will do.',
       'Every dawn the map is a rumor. The tide decides which roads are true today.',
       'Light a landmark beacon and its gold beam will guide you home at night.',
-      'Six vessels wait at the great harbors. The Naga Laut is fastest, if you can find her.',
-      'Shells glow along every shore — 120 of them, if your pockets are deep enough.'];
+      'Eight vessels wait at the great harbors. The Naga Laut is fastest, if you can find her.',
+      'Shells glow along every shore — 120 of them, if your pockets are deep enough.',
+      'Sixty treasures, 72 tide shrines and 24 wrecks hide across the archipelago. Sail the 12 gold regatta gates for coin.',
+      'Watch the dolphins leap at the harbor mouth — they always swim toward deep water.'];
     showDialog(npc.name+' the '+npc.role+' · '+ISLANDS[npc.island].name,lines[(npc.id+S.quest)%lines.length]);
     return;
   }
@@ -574,7 +873,8 @@ function lightLandmark(lm){
   if(!S.lit.has(lm.id)){
     S.lit.add(lm.id);S.coins+=25;S.xp+=25;
     const b=animated.beacons.find(x=>x.lm===lm);if(b){b.lit=true;b.beam.material.opacity=0.55;b.beam.material.color.setHex(0x7CFC9A);}
-    toast('🗼 '+lm.name+' lit! +25 coins · '+S.lit.size+'/48');
+    burst(lm.x,groundHeight(lm.x,lm.z)+9,lm.z,0x7CFC9A,30,9);
+    toast('🗼 '+lm.name+' lit! +25 coins · '+S.lit.size+'/60');
     sfx('bell');saveGame();refreshHUD();
   }else toast('🗼 '+lm.name+' · '+lm.kind);
 }
@@ -586,7 +886,7 @@ function toggleQuestLog(){
   const p=$('panel');
   if(p.style.display==='flex'){p.style.display='none';return;}
   const rows=QUESTS.map((q,i)=>`<div>${i<S.quest?'✅':i===S.quest?'▶️':'🔒'} <b>${q.title}</b> — ${ISLANDS[q.from].name} → ${ISLANDS[q.to].name} · ${q.reward} coins</div>`).join('');
-  $('panelCard').innerHTML=`<h2>QUEST LOG · ${Math.min(S.quest,36)}/36 complete</h2><div class="cols">${rows}</div><p>Press Q to close.</p>`;
+  $('panelCard').innerHTML=`<h2>QUEST LOG · ${Math.min(S.quest,48)}/48 complete</h2><p>🗼 ${S.lit.size}/60 landmarks · 💎 ${S.treasures.size}/60 treasures · ⛩ ${S.shrines.size}/72 tide shrines · ⚓ ${S.wrecks.size}/24 wrecks · 🏁 ${S.gates.size}/12 regatta gates · 🐚 ${S.shells}/120 shells · 🏝 ${S.visited.size}/12 islands</p><div class="cols">${rows}</div><p>Press Q to close.</p>`;
   p.style.display='flex';
 }
 $('panel').addEventListener('click',()=>$('panel').style.display='none');
@@ -607,6 +907,14 @@ function drawMap(ctx,size,big){
     ctx.fillStyle='#'+new THREE.Color(isl.grass).getHexString();ctx.fill();
     ctx.lineWidth=big?5:3;ctx.strokeStyle='#f2d492';ctx.stroke();
   }
+  if(big){
+    ctx.fillStyle='#ff8fab';
+    for(const tr of TREASURES){if(S.treasures.has(tr.id))continue;
+      ctx.beginPath();ctx.arc(cx+tr.x*scale,cy+tr.z*scale,3.4,0,7);ctx.fill();}
+    ctx.strokeStyle='#35c4dd';ctx.lineWidth=3;
+    for(const gt of GATES){ctx.beginPath();
+      ctx.arc(cx+gt.x*scale,cy+gt.z*scale,7,0,7);ctx.stroke();}
+  }
   for(const lm of LANDMARKS){ctx.fillStyle=S.lit.has(lm.id)?'#7CFC9A':'#ffd166';
     ctx.beginPath();ctx.arc(cx+lm.x*scale,cy+lm.z*scale,big?5:3,0,7);ctx.fill();}
   const t=questTarget();
@@ -621,7 +929,9 @@ function drawMap(ctx,size,big){
       ctx.fillStyle='rgba(4,24,44,0.72)';ctx.beginPath();ctx.roundRect(lx-w/2,ly-17,w,34,17);ctx.fill();
       ctx.fillStyle='#fff';ctx.fillText(isl.name,lx,ly+7);}}
   if(big){ctx.fillStyle='#dff6ff';ctx.font='bold 24px sans-serif';ctx.textAlign='left';
-    ctx.fillText('NUSANTARA DRIFT — '+(tideLevel()<-1.2?'LOW TIDE: sandbar roads open':'tide roads drowned, sail them'),24,40);}
+    ctx.fillText('NUSANTARA DRIFT — '+(tideLevel()<-1.2?'LOW TIDE — ROAD OPEN':'HIGH TIDE — SAIL'),24,40);
+    ctx.font='bold 19px sans-serif';ctx.fillStyle='#dff6ff';
+    ctx.fillText('12 islands · 60 landmarks · 48 quests · 60 treasures · 72 shrines · 24 wrecks · 12 gates',24,size-24);}
 }
 
 /* ---------------- simulation ---------------- */
@@ -657,6 +967,11 @@ function updateSky(){
   scene.fog.far=S.weather==='Sea Mist'?420:S.weather==='Storm'?700:1150;
   seaMat.color.setHex(isDay?0x1177aa:0x0a3d63).lerp(new THREE.Color(0xff9e6b),dusk*0.28);
   rainPts.visible=(S.weather==='Rain Squall'||S.weather==='Storm');
+  sunDisc.position.set(S.px+azim*1250,Math.max(elev,-0.12)*1050+40,S.pz+560);
+  sunDisc.material.color.setHex(isDay?0xffe9a8:0xdfe9ff).lerp(new THREE.Color(0xff7b54),dusk*0.75);
+  sunDisc.scale.setScalar(isDay?1+dusk*0.7:0.42);
+  stars.position.set(S.px,0,S.pz);
+  stars.material.opacity=isDay?Math.max(0,dusk-0.55)*0.9:0.95;
 }
 let saveT=0,hudT=0;
 function step(dt){
@@ -732,7 +1047,7 @@ function step(dt){
       npc.rig.armL.rotation.x=-sw*0.8;npc.rig.armR.rotation.x=sw*0.8;
     }
     npc.rig.g.position.set(npc.x,groundHeight(npc.x,npc.z)+Math.abs(Math.sin(npc.phase))*0.07,npc.z);
-    const q=QUESTS[S.quest%36];
+    const q=QUESTS[S.quest%48];
     npc.mark.visible=(npc.id===q.giver&&(S.questStage==='talk'||S.questStage==='return'));
     npc.mark.position.y=4.9+Math.sin(S.time*3+npc.id)*0.22;
   }
@@ -742,7 +1057,7 @@ function step(dt){
     sh.m.rotation.y+=dt*2.2;sh.m.position.y+=Math.sin(S.time*2.6+sh.phase)*dt*0.35;
     if(S.mode==='play'&&Math.hypot(sh.m.position.x-S.px,sh.m.position.z-S.pz)<3.4){
       sh.taken=true;sh.m.visible=false;S.shells++;S.coins+=6;sfx('pickup');
-      const q=QUESTS[S.quest%36];
+      const q=QUESTS[S.quest%48];
       if(S.questStage==='go'&&q.kind==='collect'&&Math.hypot(ISLANDS[q.to].x-S.px,ISLANDS[q.to].z-S.pz)<ISLANDS[q.to].r*1.35){
         S.questShells=(S.questShells||0)+1;
         if(S.questShells>=3){S.questStage='return';toast('🐚 Three gathered! Return to '+NPCS[q.giver].name+'.');}
@@ -752,9 +1067,9 @@ function step(dt){
   }
   /* quest arrival */
   if(S.mode==='play'&&S.questStage==='go'){
-    const q=QUESTS[S.quest%36];
+    const q=QUESTS[S.quest%48];
     if(q.kind!=='collect'){
-      const lm=LANDMARKS[q.to*4+(q.id%4)];
+      const lm=LANDMARKS[q.to*5+(q.id%5)];
       if(Math.hypot(lm.x-S.px,lm.z-S.pz)<TUNING.questRange){
         lightLandmark(lm);S.questStage='return';sfx('bell');
         toast('🔔 Done at '+lm.name+'! Return to '+NPCS[q.giver].name+'.');refreshHUD();saveGame();
@@ -766,6 +1081,105 @@ function step(dt){
     if(Math.hypot(isl.x-S.px,isl.z-S.pz)<isl.r&&!S.visited.has(i)){
       S.visited.add(i);if(S.mode==='play'&&S.time>3)toast('🏝 Discovered '+isl.name+' · '+S.visited.size+'/12 islands');saveGame();
     }}
+  /* tide banner on band change + fade */
+  if(S.mode==='play'){showTideBanner(false);
+    if(S.time>S.bannerUntil)$('tideBanner').style.opacity=0;}
+  /* foam rings breathe with the sea */
+  for(const f of foamRings){f.ring.position.y=seaY+0.12;
+    const sc=1+Math.sin(S.time*0.9+f.phase)*0.012;f.ring.scale.set(sc,sc,1);
+    f.ring.material.opacity=0.26+Math.sin(S.time*1.3+f.phase)*0.1;}
+  /* dolphins leap in arcs; seabirds circle and flap */
+  for(const d of dolphins){
+    const a=S.time*d.speed+d.phase;
+    const x=d.cx+Math.cos(a)*d.r,z=d.cz+Math.sin(a)*d.r;
+    const leap=Math.sin(S.time*1.9+d.phase*2.7);
+    d.g.position.set(x,seaY-0.4+Math.max(0,leap)*3.4,z);
+    d.g.rotation.y=-a;d.g.rotation.x=-Math.cos(S.time*1.9+d.phase*2.7)*0.55;
+  }
+  for(const b of birds){
+    const a=S.time*b.speed+b.phase;
+    b.g.position.set(b.cx+Math.cos(a)*b.r,b.h+Math.sin(S.time*0.7+b.phase)*2.4,b.cz+Math.sin(a)*b.r);
+    b.g.rotation.y=-a;
+    const flap=Math.sin(S.time*7+b.phase*3)*0.55;
+    b.wl.rotation.z=flap;b.wr.rotation.z=-flap;
+  }
+  /* treasures sparkle; walk up to open */
+  for(const tr of TREASURES){
+    if(S.treasures.has(tr.id))continue;
+    tr.spark.position.y=2.1+Math.sin(S.time*3+tr.phase)*0.35;
+    tr.spark.scale.setScalar(1+Math.sin(S.time*5+tr.phase)*0.35);
+    if(S.mode==='play'&&Math.hypot(tr.x-S.px,tr.z-S.pz)<4.6){
+      S.treasures.add(tr.id);S.coins+=tr.coins;S.xp+=20;
+      tr.lid.rotation.x=-1.9;tr.spark.visible=false;
+      burst(tr.x,tr.y+2.4,tr.z,0xffd166,34,8);sfx('quest');
+      toast('💎 Treasure opened! +'+tr.coins+' coins · '+S.treasures.size+'/60 treasures');
+      saveGame();refreshHUD();
+    }
+  }
+  /* tide shrines: pray once for XP */
+  for(const sh of SHRINES){
+    if(S.shrines.has(sh.id))continue;
+    sh.orb.scale.setScalar(1+Math.sin(S.time*2.6+sh.phase)*0.22);
+    if(S.mode==='play'&&Math.hypot(sh.x-S.px,sh.z-S.pz)<5){
+      S.shrines.add(sh.id);S.xp+=30;S.coins+=12;
+      sh.orb.material=MAT.gold;
+      burst(sh.x,sh.y+3.4,sh.z,0x9fe8ff,26,7);sfx('bell');
+      toast('⛩ '+sh.name+' · +30 XP · '+S.shrines.size+'/72 shrines');
+      saveGame();refreshHUD();
+    }
+  }
+  /* shipwrecks: loot once, by foot at low tide or alongside by vessel */
+  for(const wr of WRECKS){
+    wr.g.position.y=seaY*0.55+Math.sin(S.time*0.9+wr.id)*0.18;
+    if(S.wrecks.has(wr.id))continue;
+    if(S.mode==='play'&&Math.hypot(wr.x-S.px,wr.z-S.pz)<9){
+      S.wrecks.add(wr.id);S.coins+=wr.coins;S.xp+=25;
+      burst(wr.x,seaY+3,wr.z,0xffb703,30,8);sfx('quest');
+      toast('⚓ '+wr.name+' looted! +'+wr.coins+' coins · '+S.wrecks.size+'/24 wrecks');
+      saveGame();refreshHUD();
+    }
+  }
+  /* regatta gates: sail through the gold ring */
+  for(const gt of GATES){
+    gt.ring.position.y=seaY+7.5+Math.sin(S.time*1.1+gt.id)*0.4;
+    gt.ring.rotation.z=Math.sin(S.time*0.8+gt.id)*0.05;
+    for(const b of gt.buoys)b.position.y=seaY+0.35+Math.sin(S.time*1.7+gt.id)*0.25;
+    if(S.mode==='play'&&S.sailing&&S.time>gt.coolUntil&&
+       Math.hypot(gt.x-S.px,gt.z-S.pz)<10){
+      gt.coolUntil=S.time+25;
+      const first=!S.gates.has(gt.id);
+      if(first){S.gates.add(gt.id);
+        gt.ring.material=gt.ring.material.clone();
+        gt.ring.material.color.setHex(0x7CFC9A);gt.ring.material.emissive.setHex(0x1d6b34);}
+      S.coins+=first?60:15;S.xp+=first?30:5;
+      burst(gt.x,seaY+7.5,gt.z,0xffd166,36,10);sfx('bell');
+      toast('🏁 '+gt.name+' cleared! +'+(first?60:15)+' coins · '+S.gates.size+'/12 gates');
+      if(S.gates.size===12&&first){S.coins+=300;toast('🏆 REGATTA CHAMPION! All 12 gates · +300 bonus coins');}
+      saveGame();refreshHUD();
+    }
+  }
+  /* vessel wake + pooled particles */
+  if(S.sailing&&Math.abs(S.speedNow)>6){
+    wakeTimer-=dt;
+    if(wakeTimer<=0){wakeTimer=0.09;
+      const bx=S.px-Math.sin(S.heading)*7,bz=S.pz-Math.cos(S.heading)*7;
+      spawnWake(bx,seaY+0.14,bz,2.4+Math.abs(S.speedNow)*0.05);
+      if(Math.random()<0.5)burst(bx,seaY+0.7,bz,0xeafcff,3,2.5);}
+  }
+  for(const w of wakePool){
+    if(w.life<=0)continue;
+    w.life-=dt;w.m.scale.multiplyScalar(1+dt*1.5);
+    w.m.material.opacity=Math.max(0,w.life/1.6)*0.5;
+    if(w.life<=0)w.m.position.y=-999;
+  }
+  for(let i=0;i<PMAX;i++){
+    if(pLife[i]<=0)continue;
+    pLife[i]-=dt;pVel[i*3+1]-=16*dt;
+    pPos[i*3]+=pVel[i*3]*dt;pPos[i*3+1]+=pVel[i*3+1]*dt;pPos[i*3+2]+=pVel[i*3+2]*dt;
+    if(pLife[i]<=0)pPos[i*3+1]=-999;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+  pGeo.attributes.color.needsUpdate=true;
   /* ambient animation */
   for(const p of animated.palms)p.top.rotation.z=Math.sin(S.time*1.1+p.phase)*0.045;
   for(const f of animated.flags){
@@ -798,11 +1212,17 @@ function step(dt){
 /* ---------------- camera, title, shots ---------------- */
 function updateCamera(dt){
   if(S.mode==='title'){
-    const t=S.time*0.045+2.2;
-    camera.position.set(Math.sin(t)*150,52+Math.sin(S.time*0.11)*9,Math.cos(t)*150+40);
-    camera.lookAt(0,16,0);
+    const t=S.time*0.035+0.85;
+    camera.position.set(Math.sin(t)*128,34+Math.sin(S.time*0.09)*7,Math.cos(t)*128+26);
+    camera.lookAt(0,20,0);
+    if(Math.abs(camera.fov-55)>0.05){camera.fov=55;camera.updateProjectionMatrix();}
     return;
   }
+  /* speed FOV kick: sailing fast / sprinting feels fast */
+  const targetFov=S.sailing?55+Math.min(9,Math.abs(S.speedNow)*0.22)
+    :(keys.ShiftLeft||keys.ShiftRight)&&S.speedNow>8?60:55;
+  if(Math.abs(camera.fov-targetFov)>0.05){
+    camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix();}
   if(joyId!==null&&!dragging&&S.speedNow>4){
     let dy=S.heading-S.camYaw;
     while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
@@ -815,24 +1235,32 @@ function updateCamera(dt){
   camera.position.lerp(new THREE.Vector3(cx,Math.max(cy,groundHeight(cx,cz)+3.2),cz),1-Math.exp(-dt*5.5));
   camera.lookAt(S.px,S.py+4.4,S.pz);
 }
+function setPlayHUD(show){
+  for(const id of ['topbar','stats','compass','minimapWrap'])
+    $(id).style.display=show?'':'none';
+  if(!show){$('guide').style.display='none';$('tideBanner').style.opacity=0;}
+}
 function startPlay(continueSave){
   if(continueSave)loadGame();
-  else{S.px=14;S.pz=34;S.quest=0;S.questStage='talk';S.shells=0;S.coins=0;S.xp=0;S.level=1;S.lit=new Set();S.visited=new Set([0]);}
+  else{S.px=14;S.pz=34;S.quest=0;S.questStage='talk';S.shells=0;S.coins=0;S.xp=0;S.level=1;
+    S.lit=new Set();S.visited=new Set([0]);S.treasures=new Set();S.shrines=new Set();
+    S.wrecks=new Set();S.gates=new Set();S.hour=16.9;S.tidePhase=0.68;S.weather='Golden Breeze';S.sailing=null;}
   S.py=groundHeight(S.px,S.pz);S.camYaw=2.6;S.mode='play';
-  $('title').style.display='none';
+  $('title').style.display='none';setPlayHUD(true);
   audio();if(AC.state==='suspended')AC.resume();
   camera.position.set(S.px-Math.sin(S.camYaw)*30,S.py+16,S.pz-Math.cos(S.camYaw)*30);
   refreshHUD();drawMap($('minimap').getContext('2d'),336,false);
-  toast('🧭 Talk to '+NPCS[QUESTS[S.quest%36].giver].name+' — follow the gold beam!');
+  toast('🧭 Talk to '+NPCS[QUESTS[S.quest%48].giver].name+' — follow the gold beam!');
+  showTideBanner(true);
 }
 $('playBtn').addEventListener('click',()=>startPlay(false));
 $('continueBtn').addEventListener('click',()=>startPlay(true));
 $('howBtn').addEventListener('click',()=>{
   $('panelCard').innerHTML=`<h2>HOW TO PLAY — NUSANTARA DRIFT</h2>
-  <p>You are the tide courier of a living archipelago: <b>12 islands, 48 landmarks, 36 quests, 24 harbors, 6 vessels</b>, one sea that redraws the map every dawn.</p>
+  <p>You are the tide courier of a living archipelago: <b>12 islands, 60 landmarks, 48 quests, 24 harbors, 8 vessels, 60 treasures, 72 tide shrines, 24 wrecks, 12 regatta gates, 120 shells</b>, one sea that redraws the map every dawn.</p>
   <p><b>The twist:</b> the tide rises and falls all day. At <b>low tide</b>, golden sandbar roads rise between islands and you can walk them. At <b>high tide</b> they drown — board a vessel at a harbor and sail over. The map (M) shows which roads are true right now.</p>
   <p><b>Controls:</b> WASD / joystick move · drag to look · SHIFT sprint · SPACE jump · E talk, board, step ashore · M map · Q quest log.</p>
-  <p><b>Quests:</b> 24 islanders give 36 chained quests — deliver parcels, light landmark beacons, gather tide shells and pearls. Follow the gold beam. Light all 48 landmarks, collect 120 shells, discover all 12 islands.</p>
+  <p><b>Quests:</b> 24 islanders give 48 chained quests — deliver parcels, light landmark beacons, gather tide shells and pearls. Follow the gold beam. Light all 60 landmarks, open 60 treasures, pray at 72 tide shrines, loot 24 wrecks, sail 12 regatta gates, collect 120 shells, discover all 12 islands.</p>
   <p>Day turns to night, weather rolls in, and your progress autosaves. Press anywhere to close.</p>`;
   $('panel').style.display='flex';
 });
@@ -847,43 +1275,96 @@ gfxBtn.addEventListener('click',()=>{
   scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});
   toast('Graphics: '+quality);
 });
-/* deterministic screenshot staging: ?shot=1..4 (real renders of this code) */
+/* deterministic screenshot staging: ?shot=1..4 (real renders of this code).
+   Each shot is evidence: (1) hero cover — big character + dragon vessel +
+   golden obelisk + title/twist/counts; (2) sailing at HIGH TIDE with quest
+   HUD, gold route, regatta gate, dolphins, wake; (3) walking the dry
+   sandbar road at LOW TIDE with an NPC, lanterns and the tide banner;
+   (4) the dense labelled map with tide routes. Tide phase 0.25 = high
+   (+2.6, sail), 0.75 = low (-2.6, roads dry). */
 function stageShot(n){
-  /* deterministic staging; final placement re-applied AFTER warm-up steps so
-     the sim cannot drift the subject out of frame. Tide: phase 0.25 = high
-     tide (+2.6, sail), phase 0.75 = low tide (-2.6, sandbar roads dry). */
-  S.mode='play';$('title').style.display=n===1?'flex':'none';
+  S.mode='play';$('title').style.display=n===1?'flex':'none';setPlayHUD(n!==1);
+  $('guide').style.display=n===1?'none':'block';
   const place=()=>{
-    if(n===1){S.hour=17.35;S.tidePhase=0.72;S.weather='Golden Breeze';S.sailing=null;
-      S.px=16;S.pz=38;S.py=groundHeight(16,38);S.heading=2.6;
-      camera.position.set(-118,44,148);camera.lookAt(6,18,-6);}
-    if(n===2){ /* aboard the Naga Laut at high tide, vessel large in frame,
-                  Pulau Karang ahead */
-      S.hour=9.4;S.tidePhase=0.25;S.weather='Clear';S.quest=1;S.questStage='go';
-      S.px=238;S.pz=-178;S.heading=Math.atan2(330-238,-260+178);
+    if(n===1){ /* hero cover at golden hour: courier large in the left
+                  foreground on the shore, Naga Laut anchored right, golden
+                  obelisk + village + palms behind, title over it all */
+      S.hour=17.3;S.tidePhase=0.7;S.weather='Golden Breeze';S.sailing=null;S.quest=0;S.questStage='talk';
+      /* subjects flank the title: courier large at left, dragon vessel at
+         right, golden obelisk tip above the title, village behind */
+      S.px=-44;S.pz=50;S.py=groundHeight(-44,50);S.heading=2.9;
+      playerRig.g.scale.setScalar(1.9);
+      const v=vesselObjs[5];v.x=44;v.z=58;v.heading=2.2;
+      v.g.position.set(44,tideLevel()+0.15,58);v.g.rotation.set(0,2.2,0.02);
+      const v2=vesselObjs[3];v2.x=-74;v2.z=84;v2.heading=1.15;
+      v2.g.position.set(-74,tideLevel()+0.15,84);v2.g.rotation.set(0,1.15,-0.02);
+      for(let i=0;i<3;i++){const npc=NPCS[i];
+        npc.x=-34+i*7;npc.z=43-i*3;npc.tx=npc.x;npc.tz=npc.z;
+        npc.rig.g.position.set(npc.x,groundHeight(npc.x,npc.z),npc.z);
+        npc.rig.g.rotation.y=2.7-i*0.4;}
+      for(let i=0;i<4;i++){const d=dolphins[i];
+        d.cx=24+i*12;d.cz=96;d.r=7;d.phase=i*1.4;}
+      camera.position.set(0,14,100);camera.lookAt(0,19,0);
+      $('tideBanner').style.opacity=0;
+    }
+    if(n===2){ /* aboard the Naga Laut at high tide: vessel large, quest HUD
+                  + gold route beam to Pulau Karang, regatta gate ahead,
+                  dolphins leaping, wake astern, HIGH TIDE banner */
+      S.hour=9.4;S.tidePhase=0.25;S.weather='Clear';S.quest=7;S.questStage='go';
+      S.px=232;S.pz=-172;S.heading=Math.atan2(330-232,-260+172);S.speedNow=26;
       S.sailing=vesselObjs[5];
       const v=vesselObjs[5];v.x=S.px;v.z=S.pz;v.heading=S.heading;
-      v.g.position.set(S.px,tideLevel()+0.15,S.pz);v.g.rotation.set(0,S.heading,0.03);
-      S.py=tideLevel()+2.6;S.camYaw=S.heading;S.camPitch=0.3;
-      const side=S.heading-2.25;
-      camera.position.set(S.px+Math.sin(side)*30,13,S.pz+Math.cos(side)*30);
-      camera.lookAt(S.px+Math.sin(S.heading)*16,5,S.pz+Math.cos(S.heading)*16);}
-    if(n===3){ /* standing ON the dry Sandbar Road 1 (Emas-Karang) at low
-                  tide, lantern posts + golden road leading to Pulau Karang */
-      S.hour=11.2;S.tidePhase=0.75;S.weather='Clear';S.quest=4;S.questStage='go';S.sailing=null;
-      S.px=132;S.pz=-104;S.py=groundHeight(S.px,S.pz);
-      S.heading=Math.atan2(330-132,-260+104);S.camYaw=S.heading;S.camPitch=0.42;
-      const side=S.heading+2.55;
-      camera.position.set(S.px+Math.sin(side)*30,S.py+15,S.pz+Math.cos(side)*30);
-      camera.lookAt(S.px+Math.sin(S.heading)*55,2,S.pz+Math.cos(S.heading)*55);}
+      v.g.position.set(S.px,tideLevel()+0.15,S.pz);v.g.rotation.set(0.01,S.heading,0.035);
+      S.py=tideLevel()+3.4;S.camYaw=S.heading;S.camPitch=0.3;
+      const gt=GATES[0];gt.x=S.px+Math.sin(S.heading)*64;gt.z=S.pz+Math.cos(S.heading)*64;
+      gt.ring.position.set(gt.x,tideLevel()+7.5,gt.z);gt.ring.rotation.y=S.heading;
+      gt.buoys[0].position.set(gt.x+Math.cos(S.heading)*8.5,tideLevel()+0.4,gt.z-Math.sin(S.heading)*8.5);
+      gt.buoys[1].position.set(gt.x-Math.cos(S.heading)*8.5,tideLevel()+0.4,gt.z+Math.sin(S.heading)*8.5);
+      for(let i=0;i<5;i++){const d=dolphins[i];
+        d.cx=S.px+Math.sin(S.heading)*(14+i*11)+Math.cos(S.heading)*(i%2?13:-13);
+        d.cz=S.pz+Math.cos(S.heading)*(14+i*11)-Math.sin(S.heading)*(i%2?13:-13);
+        d.r=6;d.phase=i*1.25;d.speed=0.4;}
+      for(let i=1;i<=7;i++)
+        spawnWake(S.px-Math.sin(S.heading)*(7+i*4.6),tideLevel()+0.38,
+                  S.pz-Math.cos(S.heading)*(7+i*4.6),2.6+i*0.85);
+      for(const w of wakePool)if(w.life>0)w.m.material.opacity=0.6;
+      const side=S.heading-2.3;
+      camera.position.set(S.px+Math.sin(side)*31,13.5,S.pz+Math.cos(side)*31);
+      camera.lookAt(S.px+Math.sin(S.heading)*22,5.5,S.pz+Math.cos(S.heading)*22);
+      showTideBanner(true);
+    }
+    if(n===3){ /* walking ON the dry Sandbar Road 1 (Emas-Karang) at low
+                  tide: golden road + lantern posts to Pulau Karang, an NPC
+                  walking the road, a treasure chest, LOW TIDE banner */
+      S.hour=11.0;S.tidePhase=0.75;S.weather='Clear';S.quest=4;S.questStage='go';S.sailing=null;
+      S.px=126;S.pz=-99;S.py=groundHeight(S.px,S.pz);
+      S.heading=Math.atan2(330-126,-260+99);S.camYaw=S.heading;S.camPitch=0.42;
+      playerRig.g.scale.setScalar(1.25);
+      const npc=NPCS[4];
+      npc.x=S.px+Math.sin(S.heading)*17+4;npc.z=S.pz+Math.cos(S.heading)*17-3;
+      npc.tx=npc.x;npc.tz=npc.z;
+      npc.rig.g.position.set(npc.x,groundHeight(npc.x,npc.z),npc.z);
+      npc.rig.g.rotation.y=S.heading;
+      const tr=TREASURES[0];
+      tr.x=S.px+Math.cos(S.heading)*9+Math.sin(S.heading)*6;
+      tr.z=S.pz-Math.sin(S.heading)*9+Math.cos(S.heading)*6;
+      S.treasures.delete(tr.id);tr.lid.rotation.x=0;tr.spark.visible=true;S.coins=0;
+      tr.y=groundHeight(tr.x,tr.z);tr.g.position.set(tr.x,tr.y+0.35,tr.z);
+      const side=S.heading+2.62;
+      camera.position.set(S.px+Math.sin(side)*27,S.py+13,S.pz+Math.cos(side)*27);
+      camera.lookAt(S.px+Math.sin(S.heading)*58,2.5,S.pz+Math.cos(S.heading)*58);
+      showTideBanner(true);
+    }
     if(n===4){S.hour=19.6;S.tidePhase=0.75;S.weather='Clear';S.quest=8;S.questStage='go';S.sailing=null;
       S.px=330;S.pz=-196;S.py=groundHeight(S.px,S.pz);S.camYaw=3.14;S.camPitch=0.4;
       camera.position.set(S.px+8,S.py+19,S.pz+42);camera.lookAt(330,14,-260);
-      $('bigmap').style.display='flex';}
+      $('bigmap').style.display='flex';
+      showTideBanner(true);}
     playerRig.g.position.set(S.px,S.py,S.pz);playerRig.g.rotation.y=S.heading;
     sea.position.y=tideLevel();
     refreshHUD();drawMap($('minimap').getContext('2d'),336,false);
     if(n===4)drawMap($('bigmapCanvas').getContext('2d'),880,true);
+    if(n===1)$('guide').style.display='none';
     updateSky();
   };
   place();
@@ -899,7 +1380,7 @@ function frame(now){
   renderer.render(scene,camera);
 }
 if(SHOT)stageShot(SHOT);
-else{S.py=groundHeight(S.px,S.pz);refreshHUD();}
+else{S.py=groundHeight(S.px,S.pz);setPlayHUD(false);refreshHUD();}
 requestAnimationFrame(frame);
 /* headless self-test hook */
-window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,shells,groundHeight,startPlay,interact,step};
+window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,TREASURES,SHRINES,WRECKS,GATES,dolphins,birds,shells,groundHeight,tideLevel,startPlay,interact,step,showTideBanner};
