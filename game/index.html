@@ -25,19 +25,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 #dialog .who{font-weight:900;color:#ffd166;letter-spacing:.06em}
 #dialog .what{margin-top:4px;font-size:15px;line-height:1.45}
 #dialog .hint{margin-top:8px;font-size:12px;color:#9fd8ef}
+#tideBanner{top:64px;left:50%;transform:translateX(-50%);padding:12px 30px;border-radius:999px;
+  font-weight:900;font-size:clamp(17px,3.4vw,30px);letter-spacing:.06em;opacity:0;transition:opacity .35s;
+  white-space:nowrap;color:#ffe9a8;text-shadow:0 3px 14px #000;pointer-events:none}
+#tideBanner small{display:block;text-align:center;font-size:clamp(11px,1.6vw,14px);color:#dff6ff;letter-spacing:.12em}
+#guide{left:50%;bottom:64px;transform:translateX(-50%);padding:8px 20px;border-radius:999px;
+  font-weight:800;font-size:14px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#guide b{color:#ffd166}
 #prompt{left:50%;bottom:196px;transform:translateX(-50%);padding:7px 16px;border-radius:999px;font-weight:800;font-size:13px;display:none}
 #prompt b{color:#ffd166}
-#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 18px 34px;background:linear-gradient(180deg,rgba(4,16,34,.18) 40%,rgba(3,12,26,.72) 100%)}
+#title{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 18px 20px;background:linear-gradient(180deg,rgba(4,16,34,.18) 40%,rgba(3,12,26,.72) 100%)}
 #title .kicker{letter-spacing:.42em;font-weight:800;font-size:13px;color:#9fe8ff;text-shadow:0 2px 12px #000}
-#title h1{margin:6px 0 2px;font-size:clamp(44px,9vw,104px);line-height:.95;font-weight:900;letter-spacing:.02em;text-align:center;text-shadow:0 6px 34px rgba(0,0,0,.65)}
+#title h1{margin:6px 0 2px;font-size:clamp(42px,7.6vw,86px);line-height:.95;font-weight:900;letter-spacing:.02em;text-align:center;text-shadow:0 6px 34px rgba(0,0,0,.65)}
 #title h1 span{color:#ffd166}
 #title .twist{font-size:clamp(16px,2.6vw,25px);font-weight:700;text-align:center;text-shadow:0 3px 16px #000}
-#title .counts{margin-top:10px;padding:9px 18px;border-radius:999px;font-weight:800;font-size:clamp(12px,1.8vw,16px);text-align:center}
+#title .counts{margin-top:10px;padding:9px 26px;line-height:1.55;border-radius:999px;font-weight:800;font-size:clamp(12px,1.8vw,16px);text-align:center}
 #title .counts b{color:#ffd166}
-#title .row{display:flex;gap:12px;margin-top:20px;flex-wrap:wrap;justify-content:center}
+#title .row{display:flex;gap:12px;margin-top:14px;flex-wrap:wrap;justify-content:center}
 .btn{cursor:pointer;border:1px solid rgba(255,209,102,.65);background:linear-gradient(180deg,#ffb703,#fb8500);color:#231300;font-weight:900;font-size:19px;letter-spacing:.08em;padding:15px 44px;border-radius:999px;box-shadow:0 12px 32px rgba(251,133,0,.45)}
 .btn.alt{background:linear-gradient(160deg,rgba(8,34,52,.85),rgba(5,18,34,.85));color:#dff6ff;border-color:rgba(140,230,255,.5);box-shadow:none;font-size:15px;padding:15px 26px}
-#title .keys{margin-top:16px;font-size:13px;color:#cfefff;text-shadow:0 2px 8px #000;text-align:center;line-height:1.6}
+#title .keys{margin-top:11px;font-size:13px;color:#cfefff;text-shadow:0 2px 8px #000;text-align:center;line-height:1.6}
 #panel{position:fixed;inset:0;z-index:11;display:none;align-items:center;justify-content:center;background:rgba(3,12,26,.62)}
 #panel .card{width:min(760px,94vw);max-height:88vh;overflow:auto;padding:24px 28px;border-radius:20px;line-height:1.55;font-size:15px}
 #panel h2{margin:0 0 10px;color:#ffd166;letter-spacing:.08em}
@@ -71,6 +78,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 <div class="hud glass" id="compass">W&nbsp;&nbsp;N&nbsp;&nbsp;<span>◆</span>&nbsp;&nbsp;E</div>
 <div class="hud glass" id="stats"></div>
 <div class="hud glass" id="minimapWrap"><canvas id="minimap" width="336" height="336"></canvas></div>
+<div class="hud glass" id="tideBanner"></div>
+<div class="hud glass" id="guide"></div>
 <div class="hud glass" id="prompt"></div>
 <div class="hud glass" id="toast"></div>
 <div class="hud glass" id="dialog"><div class="who"></div><div class="what"></div><div class="hint">Press <b>E</b> / tap ACT to continue</div></div>
@@ -81,9 +90,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
   <div class="kicker">AN OPEN WORLD ARCHIPELAGO</div>
   <h1>NUSANTARA <span>DRIFT</span></h1>
   <div class="twist">The tide redraws the map every dawn.</div>
-  <div class="counts glass"><b>12</b> islands · <b>48</b> landmarks · <b>36</b> quests · <b>24</b> harbors · <b>6</b> vessels · <b>1</b> living sea</div>
+  <div class="counts glass"><b>12</b> islands · <b>60</b> landmarks · <b>48</b> quests · <b>60</b> treasures<br><b>72</b> tide shrines · <b>24</b> wrecks · <b>8</b> vessels · <b>120</b> shells · <b>1</b> living sea</div>
   <div class="row"><button class="btn" id="playBtn">▶ SET SAIL</button><button class="btn alt" id="continueBtn">CONTINUE</button><button class="btn alt" id="howBtn">HOW TO PLAY</button><button class="btn alt" id="gfxBtn">GRAPHICS: HD</button></div>
-  <div class="keys">WASD walk · drag mouse look · SHIFT sprint · SPACE jump · <b>E</b> talk / board vessel · <b>M</b> map · <b>Q</b> quest log<br>At low tide, sandbars rise and new roads appear. At high tide, sail over them.</div>
+  <div class="keys">WASD walk · drag mouse look · SHIFT sprint · SPACE jump · <b>E</b> talk / board vessel · <b>M</b> map · <b>Q</b> quest log<br>LOW TIDE: sandbar roads rise — walk them. HIGH TIDE: they drown — sail over. 10 roads, 12 regatta gates, 18 dolphins.</div>
 </div>
 <div id="panel"><div class="card glass" id="panelCard"></div></div>
 <div id="bigmap"><canvas id="bigmapCanvas" width="880" height="880"></canvas></div>
