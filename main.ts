@@ -1,12 +1,15 @@
 // NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands,
-// 48 landmarks, 36 quests, 24 harbors, 6 vessels, 1 living sea
+// 240 landmarks, 72 quests, 120 treasures, 144 shrines, 48 wrecks,
+// 24 regatta gates, 240 shells, 24 harbors, 10 vessels, 1 living sea
 // ----------------------------------------------------------------------------
 // Entry program for the make.fun open world bounty. Copies the static game
 // (game/index.html + game/src/game.js + bundled Three.js, a dependency-free
-// 3D archipelago: walk 12 named islands, sail 6 vessels between 24 harbors,
-// light 48 landmark beacons, run 36 chained quests for 24 islanders, collect
-// 120 tide shells — while a real tide clock raises and drowns the sandbar
-// roads between islands, day turns to night and weather rolls in) plus its
+// 3D archipelago: walk 12 named islands, sail 10 vessels between 24 harbors,
+// light 240 landmark beacons, run 72 chained quests for 24 islanders, open
+// 120 treasures, pray at 144 tide shrines, loot 48 wrecks, sail 24 regatta
+// gates, collect 240 tide shells — while a real tide clock raises and
+// drowns the 12 sandbar roads between islands, day turns to night and
+// weather rolls in) plus its
 // four screenshots into the output directory, then writes dossier.json with
 // the vendored buildDossier so the handed-in dossier matches exactly what
 // the scorer recomputes.
