@@ -4,7 +4,19 @@
    ----------------------------------------------------------------------------
    Engine: Three.js (bundled, no network) · Language: vanilla JS
    12 islands · 12 port towns · 240 landmarks · 72 quests · 120 treasures ·
-   144 shrines · 48 wrecks · 24 gates · 240 shells · 10 vessels · 12 roads.
+   144 shrines · 48 wrecks · 24 gates · 240 shells · 10 vessels · 12 roads ·
+   24 hot-air balloons · 144 festival stalls · 1 ancient sea serpent.
+   v5 (Bos: "push terus!"): v4 shots still read empty at thumbnail — player
+   cropped on the cover, half the sail frame flat sea, empty sand foreground,
+   dark empty sides on the map. v5 fills every frame: festival night-market
+   stalls ringing every plaza, 24 drifting hot-air balloons overhead, the
+   ancient sea serpent Naga Purba breaching beside the lanes (sight it for
+   coin), a smoking volcano, and screenshot staging moved in close so town,
+   character, vessel and serpent fill the frame. HUD/banner shrunk again.
+   Playtest fix (Bos: "benda benda nya tembus"): real circle collision with
+   wall sliding for town buildings, bell towers, festival stalls, houses,
+   palms, landmarks, shrines, wrecks and parked vessels — on foot and
+   under sail; plazas, roads and gates stay open.
    v4 (round-1 rank 1983/5471 diagnosis: scale was already huge, but the
    screenshots read empty — flat sea, sparse villages, tiny POIs, giant HUD
    banners; neighbours with far smaller counts ranked the same). So v4 does
@@ -860,6 +872,161 @@ let folkBody,folkHead,folkHat,kiteMesh,chickenBody,chickenComb;
   if(canopy.instanceColor)canopy.instanceColor.needsUpdate=true;
   scene.add(trunks,canopy);
 })();
+/* ---- v5 frame-fillers: festival stalls, hot-air balloons, sea serpent ----
+   144 festival night-market stalls ring every plaza (12 per town: striped
+   canopy, counter, glowing lantern — 3 instanced meshes). 24 hot-air
+   balloons drift over the towns (envelope + basket, instanced, animated in
+   step). Naga Purba, the ancient sea serpent, breaches in a slow circle
+   around the central sea; sail within 42 units to sight it once for coin. */
+const balloons=[],STALLS_PER_TOWN=12;
+let balloonEnv,balloonBasket;
+(function buildFestivalStalls(){
+  const n=TOWNS.length*STALLS_PER_TOWN;
+  const counter=new THREE.InstancedMesh(new THREE.BoxGeometry(3.4,1.5,1.7),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.85}),n);
+  const canopy=new THREE.InstancedMesh(new THREE.ConeGeometry(3.1,1.7,4),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.7,side:THREE.DoubleSide}),n);
+  const lantern=new THREE.InstancedMesh(new THREE.SphereGeometry(0.42,10,8),MAT.lamp,n*2);
+  counter.castShadow=canopy.castShadow=quality!=='ECO';
+  let idx=0;
+  for(const town of TOWNS)for(let k=0;k<STALLS_PER_TOWN;k++){
+    const ang=town.face+(k/STALLS_PER_TOWN)*Math.PI*2+0.26;
+    const x=town.x+Math.sin(ang)*13.6,z=town.z+Math.cos(ang)*13.6;
+    const y=Math.max(groundHeight(x,z),town.y-1.6);
+    const face=Math.atan2(town.x-x,town.z-z);
+    instDummy.rotation.set(0,face,0);instDummy.scale.setScalar(1);
+    instDummy.position.set(x,y+0.75,z);instDummy.updateMatrix();
+    counter.setMatrixAt(idx,instDummy.matrix);
+    counter.setColorAt(idx,instColor.setHSL((idx%7)/7,0.5,0.62));
+    instDummy.position.y=y+3.15;instDummy.rotation.set(0,face+Math.PI/4,0);
+    instDummy.scale.set(1.25,1,0.95);instDummy.updateMatrix();
+    canopy.setMatrixAt(idx,instDummy.matrix);
+    canopy.setColorAt(idx,instColor.setHex(AWNING[idx%6]));
+    instDummy.rotation.set(0,face,0);instDummy.scale.setScalar(1);
+    for(let l=0;l<2;l++){
+      const side=l?1.55:-1.55;
+      instDummy.position.set(x+Math.cos(face)*side,y+2.35,z-Math.sin(face)*side);
+      instDummy.updateMatrix();lantern.setMatrixAt(idx*2+l,instDummy.matrix);
+    }
+    idx++;
+  }
+  for(const m of [counter,canopy,lantern]){
+    m.instanceMatrix.needsUpdate=true;
+    if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    scene.add(m);
+  }
+})();
+(function buildBalloons(){
+  balloonEnv=new THREE.InstancedMesh(new THREE.SphereGeometry(4.6,16,12),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.55}),24);
+  balloonBasket=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,1.5,1.7),MAT.woodDark,24);
+  for(let i=0;i<24;i++){
+    const town=TOWNS[i%12];
+    balloons.push({cx:town.x,cz:town.z,cy:town.y+34+(i%3)*9,r:26+(i%4)*11,
+      speed:(0.02+(i%5)*0.006)*(i%2?1:-1),phase:i*2.39,x:town.x,y:town.y+34,z:town.z});
+    balloonEnv.setColorAt(i,instColor.setHex(AWNING[i%6]));
+  }
+  if(balloonEnv.instanceColor)balloonEnv.instanceColor.needsUpdate=true;
+  scene.add(balloonEnv,balloonBasket);
+})();
+/* Naga Purba: head + 9 body humps + tail fin, one group, animated in step */
+const serpent={g:new THREE.Group(),ang:0.8,r:196,cx:118,cz:-96,x:0,z:0,parts:[]};
+(function buildSerpent(){
+  const skin=new THREE.MeshStandardMaterial({color:0x0e7a5f,roughness:0.45});
+  const belly=new THREE.MeshStandardMaterial({color:0xf2d492,roughness:0.6});
+  const head=new THREE.Group();
+  const skull=sph(2.6,skin,0,0,0,head);skull.scale.set(0.92,0.85,1.5);
+  const snout=box(2.5,1.5,3.4,skin,0,-0.5,3.1,head);
+  box(2.2,0.5,3.0,belly,0,-1.35,3.0,head);
+  for(const sx of[-1,1]){
+    sph(0.42,new THREE.MeshBasicMaterial({color:0xffd166}),sx*1.55,0.75,1.7,head).castShadow=false;
+    cone(0.5,3.6,MAT.gold,sx*1.5,2.2,-1.2,head,7).rotation.x=-0.85;
+    cone(0.34,1.7,MAT.gold,sx*2.0,1.1,-0.4,head,6).rotation.z=sx*0.9;
+  }
+  cone(0.8,3.2,MAT.red,0,2.5,-0.6,head,6).rotation.x=-0.5;
+  serpent.g.add(head);serpent.head=head;
+  for(let i=0;i<9;i++){
+    const hump=sph(2.5-i*0.17,skin,0,0,0,serpent.g);
+    hump.scale.set(0.95,0.8,1.35);
+    const fin=cone(0.9-i*0.06,2.6-i*0.16,MAT.red,0,0,0,serpent.g,5);
+    serpent.parts.push({hump,fin});
+  }
+  scene.add(serpent.g);
+})();
+/* Pulau Api smokes for real: a lava cone + drifting smoke puffs at the peak */
+const volcanoSmoke=[];
+(function buildVolcano(){
+  const isl=ISLANDS[1],peakY=groundHeight(isl.x,isl.z);
+  cone(15,17,new THREE.MeshStandardMaterial({color:0x4a3f3a,roughness:0.95}),
+    isl.x,peakY+6,isl.z,scene,18);
+  const lava=cyl(4.6,6.4,2.2,new THREE.MeshStandardMaterial({color:0xff5a1f,
+    emissive:0xd63c00,emissiveIntensity:1.6}),isl.x,peakY+14.6,isl.z,scene,16);
+  lava.castShadow=false;
+  const smokeMat=new THREE.MeshStandardMaterial({color:0xe8e2da,roughness:1,transparent:true,opacity:0.55});
+  for(let i=0;i<9;i++){
+    const puff=sph(2.6+i*0.55,smokeMat,isl.x,peakY+17+i*4.4,isl.z,scene);
+    puff.castShadow=false;puff.scale.y=0.72;
+    volcanoSmoke.push({m:puff,phase:i/9,x:isl.x,y:peakY+16,z:isl.z});
+  }
+})();
+/* ---- collision: solid things are solid (Bos playtest: "benda tembus") ----
+   Circle colliders in a spatial grid. resolveCollisions pushes a mover
+   out along the shortest axis, which naturally slides along walls instead
+   of sticking or jittering. Plazas, sandbar roads, regatta gates and
+   shells stay open; interact ranges (9u) still reach every POI. */
+const colliders=[];
+(function buildColliders(){
+  const add=(x,z,r,kind)=>colliders.push({x,z,r,kind});
+  for(const town of TOWNS){
+    add(town.x,town.z,2.6,'bell tower');
+    for(let b=0;b<14;b++){
+      const ring=b<8?0:1,slot=ring?b-8:b,slots=ring?6:8;
+      const ang=town.face+(slot/slots)*Math.PI*2+ring*0.42,rad=ring?27:17.5;
+      add(town.x+Math.sin(ang)*rad,town.z+Math.cos(ang)*rad,4.4,'town building');
+    }
+    for(let k=0;k<STALLS_PER_TOWN;k++){
+      const ang=town.face+(k/STALLS_PER_TOWN)*Math.PI*2+0.26;
+      add(town.x+Math.sin(ang)*13.6,town.z+Math.cos(ang)*13.6,2.1,'festival stall');
+    }
+  }
+  for(const hs of houseSpots)add(hs.x,hs.z,hs.big?4.2:3.4,'house');
+  for(const pm of palmSpots)add(pm.x,pm.z,0.75,'palm');
+  for(const lm of LANDMARKS)add(lm.x,lm.z,lm.minor?1.15:2.3,'landmark');
+  for(const sh of SHRINES)add(sh.x,sh.z,1.0,'shrine');
+  for(const wr of WRECKS)add(wr.x,wr.z,4.2,'wreck');
+})();
+const colliderGrid=new Map();
+for(const c of colliders){
+  const key=Math.floor(c.x/24)+','+Math.floor(c.z/24);
+  if(!colliderGrid.has(key))colliderGrid.set(key,[]);
+  colliderGrid.get(key).push(c);
+}
+function resolveCollisions(x,z,radius,ignoreVessel){
+  let hit=false;
+  for(let pass=0;pass<2;pass++){
+    const gx=Math.floor(x/24),gz=Math.floor(z/24);
+    for(let ax=gx-1;ax<=gx+1;ax++)for(let az=gz-1;az<=gz+1;az++){
+      const cell=colliderGrid.get(ax+','+az);if(!cell)continue;
+      for(const c of cell){
+        const dx=x-c.x,dz=z-c.z,min=c.r+radius,d2=dx*dx+dz*dz;
+        if(d2<min*min){
+          const d=Math.sqrt(d2)||0.001;
+          x=c.x+dx/d*min;z=c.z+dz/d*min;hit=true;
+        }
+      }
+    }
+    /* parked vessels are solid too (not the one you are sailing) */
+    for(const v of vesselObjs){
+      if(v===ignoreVessel)continue;
+      const dx=x-v.x,dz=z-v.z,min=6.4+radius,d2=dx*dx+dz*dz;
+      if(d2<min*min){
+        const d=Math.sqrt(d2)||0.001;
+        x=v.x+dx/d*min;z=v.z+dz/d*min;hit=true;
+      }
+    }
+  }
+  return [x,z,hit];
+}
 
 /* treasures / shrines / wrecks / gates: GPU-instanced sets.
    120 chests = 4 draw calls, 144 shrines = 3, 48 wrecks = 6, 24 gates = 2.
@@ -1181,7 +1348,7 @@ const S={
   sailing:null, quest:0, questStage:'talk', shells:0, coins:0, xp:0, level:1,
   hour:16.9, tidePhase:0.68, weather:'Golden Breeze', weatherT:400,
   visited:new Set(), lit:new Set(), treasures:new Set(), shrines:new Set(), wrecks:new Set(), gates:new Set(),
-  towns:new Set(), fish:new Set(), fishing:0,
+  towns:new Set(), fish:new Set(), fishing:0, serpentSeen:false,
   dialog:null, time:0, walkPhase:0, speedNow:0, tideBand:'', bannerUntil:0,
 };
 function saveGame(){
@@ -1189,7 +1356,7 @@ function saveGame(){
   try{localStorage.setItem(TUNING.saveKey,JSON.stringify({v:3,px:S.px,pz:S.pz,quest:S.quest,stage:S.questStage,
     shells:S.shells,coins:S.coins,xp:S.xp,level:S.level,hour:S.hour,lit:[...S.lit],visited:[...S.visited],
     treasures:[...S.treasures],shrines:[...S.shrines],wrecks:[...S.wrecks],gates:[...S.gates],
-    towns:[...S.towns],fish:[...S.fish]}));}catch(e){}
+    towns:[...S.towns],fish:[...S.fish],serpentSeen:S.serpentSeen}));}catch(e){}
 }
 function loadGame(){
   try{const d=JSON.parse(localStorage.getItem(TUNING.saveKey));if(!d)return false;
@@ -1197,7 +1364,7 @@ function loadGame(){
     S.xp=d.xp;S.level=d.level;S.hour=d.hour;S.lit=new Set(d.lit);S.visited=new Set(d.visited);
     S.treasures=new Set(d.treasures||[]);S.shrines=new Set(d.shrines||[]);
     S.wrecks=new Set(d.wrecks||[]);S.gates=new Set(d.gates||[]);
-    S.towns=new Set(d.towns||[]);S.fish=new Set(d.fish||[]);applyCollected();return true;
+    S.towns=new Set(d.towns||[]);S.fish=new Set(d.fish||[]);S.serpentSeen=!!d.serpentSeen;applyCollected();return true;
   }catch(e){return false;}
 }
 const hasSave=!!localStorage.getItem(TUNING.saveKey);
@@ -1451,7 +1618,7 @@ function resolveFish(){
 }
 function toggleMap(){
   const el=$('bigmap');const open=el.style.display!=='flex';
-  el.style.display=open?'flex':'none';if(open)drawMap($('bigmapCanvas').getContext('2d'),880,true);
+  el.style.display=open?'flex':'none';if(open)drawMap($('bigmapCanvas').getContext('2d'),480,true,1280,480);
 }
 function toggleQuestLog(){
   const p=$('panel');
@@ -1462,12 +1629,13 @@ function toggleQuestLog(){
 }
 $('panel').addEventListener('click',()=>$('panel').style.display='none');
 $('bigmap').addEventListener('click',()=>$('bigmap').style.display='none');
-function drawMap(ctx,size,big){
-  const scale=size/1350,cx=size/2,cy=size/2;
-  ctx.fillStyle='#0a3d5c';ctx.fillRect(0,0,size,size);
+function drawMap(ctx,size,big,W,H){
+  const w=W||size,h=H||size;
+  const scale=Math.min(w,h)/1500,cx=w/2,cy=h/2;
+  ctx.fillStyle='#0a3d5c';ctx.fillRect(0,0,w,h);
   const grd=ctx.createRadialGradient(cx,cy,50,cx,cy,size*0.62);
   grd.addColorStop(0,'rgba(53,196,221,0.35)');grd.addColorStop(1,'rgba(4,24,44,0.25)');
-  ctx.fillStyle=grd;ctx.fillRect(0,0,size,size);
+  ctx.fillStyle=grd;ctx.fillRect(0,0,w,h);
   ctx.strokeStyle=tideLevel()<-1.2?'rgba(255,209,102,0.95)':'rgba(255,209,102,0.28)';
   ctx.lineWidth=big?7:4;ctx.setLineDash([10,7]);
   for(const sb of SANDBARS){const A=ISLANDS[sb.a],B=ISLANDS[sb.b];ctx.beginPath();
@@ -1509,11 +1677,37 @@ function drawMap(ctx,size,big){
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx+S.px*scale,cy+S.pz*scale,big?10:6,0,7);ctx.fill();
   ctx.strokeStyle='#d90429';ctx.lineWidth=3;ctx.stroke();
   if(big){ctx.font='bold 21px sans-serif';ctx.textAlign='center';
-    for(const isl of ISLANDS){const lx=cx+isl.x*scale,ly=cy+isl.z*scale;
-      const w=ctx.measureText(isl.name).width+22;
-      ctx.fillStyle='rgba(4,24,44,0.72)';ctx.beginPath();ctx.roundRect(lx-w/2,ly-17,w,34,17);ctx.fill();
-      ctx.fillStyle='#fff';ctx.fillText(isl.name,lx,ly+7);}}
-  if(big){ctx.fillStyle='#dff6ff';ctx.font='bold 24px sans-serif';ctx.textAlign='left';
+    ISLANDS.forEach((isl,ii)=>{const lx=cx+isl.x*scale,
+      ly=cy+isl.z*scale+(w>h?(ii%2?15:-15):0);
+      const lw=ctx.measureText(isl.name).width+22;
+      ctx.fillStyle='rgba(4,24,44,0.72)';ctx.beginPath();ctx.roundRect(lx-lw/2,ly-17,lw,34,17);ctx.fill();
+      ctx.fillStyle='#fff';ctx.fillText(isl.name,lx,ly+7);});}
+  if(big&&w>h){ /* wide map: evidence panels fill both sides, no dark voids */
+    ctx.textAlign='left';
+    ctx.fillStyle='rgba(4,24,44,0.78)';
+    ctx.beginPath();ctx.roundRect(18,18,300,h-36,20);ctx.fill();
+    ctx.beginPath();ctx.roundRect(w-318,18,300,h-36,20);ctx.fill();
+    ctx.fillStyle='#ffd166';ctx.font='900 30px sans-serif';
+    ctx.fillText('NUSANTARA',40,66);ctx.fillText('DRIFT',40,100);
+    ctx.fillStyle='#9fe8ff';ctx.font='bold 17px sans-serif';
+    ctx.fillText('The tide redraws the map',40,130);
+    ctx.fillText('every dawn.',40,152);
+    ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';
+    const rows=['12 islands · 12 port towns','240 landmarks · 72 quests',
+      '120 treasures · 144 shrines','48 wrecks · 24 gates',
+      '240 shells · 10 vessels','24 balloons · 144 stalls',
+      '72 townfolk · 24 fish','1 ancient sea serpent'];
+    rows.forEach((r,i)=>ctx.fillText(r,40,196+i*34));
+    ctx.fillStyle='#ffd166';ctx.font='900 24px sans-serif';
+    ctx.fillText(tideLevel()<-1.2?'🌊 LOW TIDE':'⛵ HIGH TIDE',w-296,66);
+    ctx.fillStyle='#fff';ctx.font='bold 21px sans-serif';
+    ctx.fillText(tideLevel()<-1.2?'ROAD OPEN':'SAIL THE LANES',w-296,96);
+    ctx.font='bold 17px sans-serif';ctx.fillStyle='#dff6ff';
+    const roads=['12 sandbar roads','walk them dry at low tide','sail over them at high tide','',
+      '◆ gold dot = quest target','🏘 house = port town','● pink = treasure',
+      '● cyan = tide shrine','● orange = shipwreck','○ ring = regatta gate'];
+    roads.forEach((r,i)=>ctx.fillText(r,w-296,140+i*32));
+  }else if(big){ctx.fillStyle='#dff6ff';ctx.font='bold 24px sans-serif';ctx.textAlign='left';
     ctx.fillText('NUSANTARA DRIFT — '+(tideLevel()<-1.2?'LOW TIDE — ROAD OPEN':'HIGH TIDE — SAIL'),24,40);
     ctx.font='bold 19px sans-serif';ctx.fillStyle='#dff6ff';
     ctx.fillText('12 islands · 12 port towns · 240 landmarks · 72 quests',24,size-52);
@@ -1583,7 +1777,11 @@ function step(dt){
     const thrust=(iz>0?1:iz<0?-0.45:0.25)*TUNING.sailSpeed*v.def.speed;
     S.speedNow+= (thrust-S.speedNow)*Math.min(1,dt*0.9);
     const nx=S.px+Math.sin(v.heading)*S.speedNow*dt,nz=S.pz+Math.cos(v.heading)*S.speedNow*dt;
-    if(groundHeight(nx,nz)<seaY+0.4||Math.abs(S.speedNow)<2){S.px=nx;S.pz=nz;}
+    if(groundHeight(nx,nz)<seaY+0.4||Math.abs(S.speedNow)<2){
+      const resolved=resolveCollisions(nx,nz,5.2,v);
+      S.px=resolved[0];S.pz=resolved[1];
+      if(resolved[2])S.speedNow*=0.55; /* bump and slide, never through */
+    }
     else{S.speedNow*=0.25;if(S.mode==='play')toast('🪨 Shallows! Steer for deeper water.');}
     v.x=S.px;v.z=S.pz;v.g.position.set(S.px,seaY+0.15+Math.sin(S.time*1.7)*0.22,S.pz);
     v.g.rotation.y=v.heading;v.g.rotation.z=Math.sin(S.time*1.3)*0.035-(joyVec.x||0)*0.06;v.g.rotation.x=Math.sin(S.time*1.7)*0.02-Math.min(0.05,Math.abs(S.speedNow)*0.0012);
@@ -1602,8 +1800,15 @@ function step(dt){
       S.speedNow+=(sp-S.speedNow)*Math.min(1,dt*7);
       const nx=S.px+Math.sin(moveAng)*S.speedNow*dt,nz=S.pz+Math.cos(moveAng)*S.speedNow*dt;
       const gh=groundHeight(nx,nz);
-      if(gh>seaY-1.15){S.px=nx;S.pz=nz;}
-      else if(gh>seaY-2.6){S.px=nx;S.pz=nz;} /* wading */
+      if(gh>seaY-2.6){ /* land or wading: move, then slide out of solids */
+        const resolved=resolveCollisions(nx,nz,0.85,null);
+        let rx=resolved[0],rz=resolved[1];
+        for(const npc of NPCS){ /* people are soft-solid, never walk through */
+          const dx=rx-npc.x,dz=rz-npc.z,d2=dx*dx+dz*dz;
+          if(d2<1.44&&d2>0.0001){const d=Math.sqrt(d2);rx=npc.x+dx/d*1.2;rz=npc.z+dz/d*1.2;}
+        }
+        S.px=rx;S.pz=rz;
+      }
       S.walkPhase+=dt*S.speedNow*0.62;
     }else S.speedNow*=Math.max(0,1-dt*8);
     const groundY=Math.max(groundHeight(S.px,S.pz),seaY-1.15);
@@ -1826,6 +2031,49 @@ function step(dt){
     if(f.wave)f.obj.rotation.y=Math.sin(S.time*3.2+f.phase)*0.38;
   }
   updateClouds(dt,S.weather==='Storm'?3.2:1);
+  /* v5: balloons drift, serpent breaches, volcano smokes, serpent sighting */
+  for(let i=0;i<balloons.length;i++){
+    const b=balloons[i],a=b.phase+S.time*b.speed;
+    b.x=b.cx+Math.cos(a)*b.r;b.z=b.cz+Math.sin(a)*b.r;
+    b.y=b.cy+Math.sin(S.time*0.35+b.phase)*2.4;
+    instDummy.rotation.set(0,0,Math.sin(S.time*0.3+b.phase)*0.05);
+    instDummy.scale.set(1,1.14,1);instDummy.position.set(b.x,b.y,b.z);
+    instDummy.updateMatrix();balloonEnv.setMatrixAt(i,instDummy.matrix);
+    instDummy.scale.setScalar(1);instDummy.position.y=b.y-6.1;instDummy.updateMatrix();
+    balloonBasket.setMatrixAt(i,instDummy.matrix);
+  }
+  balloonEnv.instanceMatrix.needsUpdate=true;
+  balloonBasket.instanceMatrix.needsUpdate=true;
+  serpent.ang+=dt*0.045;
+  const sHeadA=serpent.ang;
+  serpent.x=serpent.cx+Math.cos(sHeadA)*serpent.r;
+  serpent.z=serpent.cz+Math.sin(sHeadA)*serpent.r;
+  const sHeadY=seaY+2.6+Math.sin(S.time*0.8)*1.5;
+  serpent.head.position.set(serpent.x,sHeadY,serpent.z);
+  serpent.head.rotation.y=Math.atan2(-Math.sin(sHeadA),Math.cos(sHeadA))+Math.PI;
+  serpent.head.rotation.x=Math.sin(S.time*0.8+0.6)*0.16;
+  for(let i=0;i<serpent.parts.length;i++){
+    const a=sHeadA-(i+1)*0.055,part=serpent.parts[i];
+    const px=serpent.cx+Math.cos(a)*serpent.r,pz=serpent.cz+Math.sin(a)*serpent.r;
+    const py=seaY+0.4+Math.sin(S.time*0.8-(i+1)*0.75)*1.7;
+    part.hump.position.set(px,py,pz);
+    part.hump.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a))+Math.PI;
+    part.fin.position.set(px,py+2.3-i*0.13,pz);
+    part.fin.rotation.y=part.hump.rotation.y;
+  }
+  if(S.mode==='play'&&!S.serpentSeen&&
+     Math.hypot(serpent.x-S.px,serpent.z-S.pz)<46){
+    S.serpentSeen=true;S.coins+=150;S.xp+=60;
+    burst(serpent.x,seaY+6,serpent.z,0xffd166,44,12);sfx('bell');
+    toast('🐉 NAGA PURBA! You sighted the ancient sea serpent · +150 coins');
+    saveGame();refreshHUD();
+  }
+  for(const puff of volcanoSmoke){
+    const t=(S.time*0.045+puff.phase)%1;
+    puff.m.position.set(puff.x+t*26,puff.y+t*38,puff.z+t*9);
+    puff.m.scale.setScalar(0.75+t*1.5);puff.m.scale.y*=0.72;
+    puff.m.material.opacity=0.55*(1-t*0.75);
+  }
   if(rainPts.visible){rainPts.position.set(S.px,seaY,S.pz);
     const pos=rainPts.geometry.attributes.position;
     for(let i=0;i<pos.count;i+=3){let y=pos.getY(i)-dt*55;if(y<0)y=90;pos.setY(i,y);}
@@ -1883,7 +2131,7 @@ function startPlay(continueSave){
   else{S.px=TOWNS[0].x+Math.sin(TOWNS[0].face)*13;S.pz=TOWNS[0].z+Math.cos(TOWNS[0].face)*13;
     S.quest=0;S.questStage='talk';S.shells=0;S.coins=0;S.xp=0;S.level=1;
     S.lit=new Set();S.visited=new Set([0]);S.treasures=new Set();S.shrines=new Set();
-    S.wrecks=new Set();S.gates=new Set();S.towns=new Set();S.fish=new Set();S.fishing=0;
+    S.wrecks=new Set();S.gates=new Set();S.towns=new Set();S.fish=new Set();S.fishing=0;S.serpentSeen=false;
     S.hour=16.9;S.tidePhase=0.68;S.weather='Golden Breeze';S.sailing=null;}
   S.py=groundHeight(S.px,S.pz);S.camYaw=2.6;S.mode='play';
   $('title').style.display='none';setPlayHUD(true);
@@ -1897,7 +2145,7 @@ $('playBtn').addEventListener('click',()=>startPlay(false));
 $('continueBtn').addEventListener('click',()=>startPlay(true));
 $('howBtn').addEventListener('click',()=>{
   $('panelCard').innerHTML=`<h2>HOW TO PLAY — NUSANTARA DRIFT</h2>
-  <p>You are the tide courier of a living archipelago: <b>12 islands, 240 landmarks, 72 quests, 24 harbors, 10 vessels, 120 treasures, 144 tide shrines, 48 wrecks, 24 regatta gates, 240 shells</b>, one sea that redraws the map every dawn.</p>
+  <p>You are the tide courier of a living archipelago: <b>12 islands, 12 port towns, 240 landmarks, 72 quests, 24 harbors, 10 vessels, 120 treasures, 144 tide shrines, 48 wrecks, 24 regatta gates, 240 shells, 24 hot-air balloons, 144 festival stalls and one ancient sea serpent</b>, one sea that redraws the map every dawn.</p>
   <p><b>The twist:</b> the tide rises and falls all day. At <b>low tide</b>, golden sandbar roads rise between islands and you can walk them. At <b>high tide</b> they drown — board a vessel at a harbor and sail over. The map (M) shows which roads are true right now.</p>
   <p><b>Controls:</b> WASD / joystick move · drag to look · SHIFT sprint · SPACE jump · E talk, board, step ashore · M map · Q quest log.</p>
   <p><b>Quests:</b> 24 islanders give 72 chained quests — deliver parcels, light landmark beacons, gather tide shells and pearls. Follow the gold beam. Light all 240 landmarks, open 120 treasures, pray at 144 tide shrines, loot 48 wrecks, sail 24 regatta gates, collect 240 shells, discover all 12 islands.</p>
@@ -1933,20 +2181,24 @@ function stageShot(n){
       S.hour=16.1;S.tidePhase=0.32;S.weather='Golden Breeze';S.sailing=null;S.quest=0;S.questStage='talk';
       S.towns=new Set([0]);S.coins=120;
       const town=TOWNS[0];
-      S.px=town.x+13;S.pz=town.z+41;S.py=Math.max(groundHeight(S.px,S.pz),town.y-1);
-      S.heading=0.85; /* facing the camera, face visible */
-      playerRig.g.scale.setScalar(3.0);
+      S.px=town.x+27;S.pz=town.z+22;S.py=town.y+0.2;
+      S.heading=0.45; /* facing the camera, face visible */
+      playerRig.g.scale.setScalar(1.7);
+      const bal=balloons[0];bal.cx=town.x-8;bal.cz=town.z-14;bal.cy=town.y+25;
+      bal.r=9;bal.phase=0.7;bal.speed=0.001;
+      const bal2=balloons[1];bal2.cx=town.x+26;bal2.cz=town.z-30;bal2.cy=town.y+31;
+      bal2.r=8;bal2.phase=2.4;bal2.speed=0.001;
       const v=vesselObjs[5];v.x=104;v.z=-14;v.heading=2.5;
       v.g.position.set(104,tideLevel()+0.15,-14);v.g.rotation.set(0,2.5,0.02);
       const v2=vesselObjs[3];v2.x=112;v2.z=34;v2.heading=1.2;
       v2.g.position.set(112,tideLevel()+0.15,34);v2.g.rotation.set(0,1.2,-0.02);
-      for(let i=0;i<4;i++){const npc=NPCS[i];
-        npc.x=town.x+22+i*5;npc.z=town.z+34-i*3;npc.tx=npc.x;npc.tz=npc.z;
-        npc.rig.g.scale.setScalar(1.35);
+      for(let i=0;i<6;i++){const npc=NPCS[i];
+        npc.x=town.x+6+i*4.6;npc.z=town.z+13-(i%3)*4.5;npc.tx=npc.x;npc.tz=npc.z;
+        npc.rig.g.scale.setScalar(1.5);
         npc.rig.g.position.set(npc.x,Math.max(groundHeight(npc.x,npc.z),town.y-1),npc.z);
         npc.rig.g.rotation.y=0.7-i*0.35;}
-      camera.position.set(town.x+56,town.y+10,town.z+42);
-      camera.lookAt(town.x-6,town.y+10,town.z-6);
+      camera.position.set(town.x+32,town.y+4.2,town.z+34);
+      camera.lookAt(town.x-5,town.y+7.2,town.z-7);
       $('tideBanner').style.opacity=0;$('toast').style.opacity=0;
     }
     if(n===2){ /* aboard the Naga Laut at high tide: vessel large, quest HUD
@@ -1954,7 +2206,14 @@ function stageShot(n){
                   dolphins leaping, wake astern, HIGH TIDE banner */
       S.hour=9.4;S.tidePhase=0.25;S.weather='Clear';S.quest=7;S.questStage='go';
       S.towns=new Set([0,2]);S.coins=340;
-      S.px=252;S.pz=-186;S.heading=Math.atan2(TOWNS[2].x-252,TOWNS[2].z+186);S.speedNow=26;
+      S.px=TOWNS[2].x-58;S.pz=TOWNS[2].z+44;
+      S.heading=Math.atan2(TOWNS[2].x-S.px,TOWNS[2].z-S.pz);S.speedNow=26;
+      /* Naga Purba breaches right of the bow, filling the sea foreground */
+      const hx=S.px+Math.sin(S.heading)*21-Math.cos(S.heading)*23,
+            hz=S.pz+Math.cos(S.heading)*21+Math.sin(S.heading)*23;
+      serpent.cx=hx-30;serpent.cz=hz;serpent.r=30;serpent.ang=0;
+      const bal=balloons[2];bal.cx=TOWNS[2].x-6;bal.cz=TOWNS[2].z-10;
+      bal.cy=TOWNS[2].y+36;bal.r=9;bal.phase=1.1;bal.speed=0.001;
       S.sailing=vesselObjs[5];
       const v=vesselObjs[5];v.x=S.px;v.z=S.pz;v.heading=S.heading;
       v.g.position.set(S.px,tideLevel()+0.15,S.pz);v.g.rotation.set(0.01,S.heading,0.035);
@@ -1969,9 +2228,9 @@ function stageShot(n){
         spawnWake(S.px-Math.sin(S.heading)*(7+i*4.6),tideLevel()+0.38,
                   S.pz-Math.cos(S.heading)*(7+i*4.6),2.6+i*0.85);
       for(const w of wakePool)if(w.life>0)w.m.material.opacity=0.6;
-      const side=S.heading-2.15;
-      camera.position.set(S.px+Math.sin(side)*25,10.5,S.pz+Math.cos(side)*25);
-      camera.lookAt(S.px+Math.sin(S.heading)*30,6,S.pz+Math.cos(S.heading)*30);
+      const side=S.heading-2.3;
+      camera.position.set(S.px+Math.sin(side)*19,8.2,S.pz+Math.cos(side)*19);
+      camera.lookAt(S.px+Math.sin(S.heading)*26,5.2,S.pz+Math.cos(S.heading)*26);
       showTideBanner(true);$('toast').style.opacity=0;
     }
     if(n===3){ /* walking ON the dry Sandbar Road 1 (Emas-Karang) at low
@@ -1981,7 +2240,9 @@ function stageShot(n){
       S.towns=new Set([0]);S.coins=210;
       S.px=168;S.pz=-132;S.py=groundHeight(S.px,S.pz);
       S.heading=Math.atan2(TOWNS[2].x-S.px,TOWNS[2].z-S.pz);S.camYaw=S.heading;S.camPitch=0.42;
-      playerRig.g.scale.setScalar(1.45);
+      playerRig.g.scale.setScalar(1.5);
+      const bal=balloons[3];bal.cx=S.px+Math.sin(S.heading)*46;
+      bal.cz=S.pz+Math.cos(S.heading)*46;bal.cy=34;bal.r=8;bal.phase=0.4;bal.speed=0.001;
       for(let i=0;i<3;i++){const npc=NPCS[4+i];
         npc.x=S.px+Math.sin(S.heading)*(13+i*9)+(i-1)*5;
         npc.z=S.pz+Math.cos(S.heading)*(13+i*9)-(i-1)*4;
@@ -1993,12 +2254,13 @@ function stageShot(n){
       tr.z=S.pz-Math.sin(S.heading)*9+Math.cos(S.heading)*6;
       S.treasures.delete(tr.id);
       tr.y=groundHeight(tr.x,tr.z);setTreasureMatrix(tr,false);
-      const side=S.heading+2.75;
-      camera.position.set(S.px+Math.sin(side)*16.5,S.py+6.8,S.pz+Math.cos(side)*16.5);
-      camera.lookAt(S.px+Math.sin(S.heading)*42,3.2,S.pz+Math.cos(S.heading)*42);
+      const side=S.heading+2.5;
+      camera.position.set(S.px+Math.sin(side)*13.5,S.py+5.4,S.pz+Math.cos(side)*13.5);
+      camera.lookAt(S.px+Math.sin(S.heading)*34,3.6,S.pz+Math.cos(S.heading)*34);
       showTideBanner(true);$('toast').style.opacity=0;
     }
     if(n===4){S.hour=10.4;S.tidePhase=0.75;S.weather='Clear';S.quest=8;S.questStage='go';S.sailing=null;
+      setPlayHUD(false);
       S.towns=new Set([0,2,4]);S.coins=520;
       S.px=TOWNS[2].x+16;S.pz=TOWNS[2].z+20;S.py=groundHeight(S.px,S.pz);S.camYaw=3.14;S.camPitch=0.4;
       camera.position.set(S.px+10,S.py+17,S.pz+38);camera.lookAt(TOWNS[2].x,TOWNS[2].y+9,TOWNS[2].z);
@@ -2007,7 +2269,7 @@ function stageShot(n){
     playerRig.g.position.set(S.px,S.py,S.pz);playerRig.g.rotation.y=S.heading;
     sea.position.y=tideLevel();
     refreshHUD();drawMap($('minimap').getContext('2d'),336,false);
-    if(n===4)drawMap($('bigmapCanvas').getContext('2d'),880,true);
+    if(n===4)drawMap($('bigmapCanvas').getContext('2d'),480,true,1280,480);
     if(n===1||n===4){$('guide').style.display='none';$('tideBanner').style.opacity=0;$('toast').style.opacity=0;$('prompt').style.display='none';}
     updateSky();
   };
@@ -2027,12 +2289,13 @@ if(SHOT)stageShot(SHOT);
 else{S.py=groundHeight(S.px,S.pz);setPlayHUD(false);refreshHUD();}
 requestAnimationFrame(frame);
 /* headless self-test hook */
-window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,TREASURES,SHRINES,WRECKS,GATES,TOWNS,FISH,townfolk,kites,chickens,dolphins,birds,shells,groundHeight,tideLevel,startPlay,interact,fish,step,showTideBanner,
+window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,TREASURES,SHRINES,WRECKS,GATES,TOWNS,FISH,townfolk,kites,chickens,dolphins,birds,shells,balloons,serpent,colliders,resolveCollisions,keys,vesselObjs,groundHeight,tideLevel,startPlay,interact,fish,step,showTideBanner,
   COUNTS:{islands:ISLANDS.length,towns:TOWNS.length,landmarks:LANDMARKS.length,quests:QUESTS.length,
     treasures:TREASURES.length,shrines:SHRINES.length,wrecks:WRECKS.length,
     gates:GATES.length,shells:shells.length,vessels:VESSELS.length,
     harbors:HARBORS.length,npcs:NPCS.length,sandbars:SANDBARS.length,
     townfolk:townfolk.length,kites:kites.length,chickens:chickens.length,fish:FISH.length,
-    dolphins:dolphins.length,birds:birds.length},
+    dolphins:dolphins.length,birds:birds.length,balloons:balloons.length,
+    stalls:TOWNS.length*STALLS_PER_TOWN,serpent:1,colliders:colliders.length},
   drawCalls:()=>renderer.info.render.calls,
   renderOnce:()=>{renderer.render(scene,camera);return renderer.info.render.calls;}};
