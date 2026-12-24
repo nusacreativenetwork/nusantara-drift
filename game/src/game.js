@@ -1,0 +1,832 @@
+'use strict';
+/* ============================================================================
+   NUSANTARA DRIFT — the tide redraws the map every dawn
+   ----------------------------------------------------------------------------
+   Engine: Three.js (bundled, no network) · Language: vanilla JS
+   Architecture: DATA (islands/landmarks/quests/NPCs/vessels) -> WORLD BUILD
+   (terrain, villages, props) -> SIM (player, vessels, NPCs, tide, weather,
+   day-night, quests) -> RENDER/HUD (minimap, compass, dialog, title).
+   Tuning lives in TUNING; no magic numbers in the sim loops.
+   The twist is real: the sea level rises and falls on a tide clock. Low tide
+   raises named sandbar roads between islands you can walk; high tide drowns
+   them and you sail over. Quests, routes and the map all read the tide.
+   ========================================================================== */
+const TUNING = {
+  worldRadius: 620, walkSpeed: 13, sprintMul: 1.75, jumpVel: 11, gravity: 30,
+  sailSpeed: 34, sailTurn: 1.15, interactRange: 9, questRange: 11,
+  dayLengthSec: 480, tidePeriodSec: 240, tideAmp: 2.6, seaBase: 0,
+  camDist: 26, camHeight: 13, saveKey: 'nusantara-drift-save-v1',
+  startHour: 8.2, weatherEverySec: 95,
+};
+const ISLANDS = [
+  { name:'Pulau Emas',   x:0,    z:0,    r:86, h:15, biome:'gold',    sand:0xf2d492, grass:0x4da653, rock:0x8a7a63 },
+  { name:'Pulau Api',    x:-330, z:-240, r:74, h:34, biome:'volcano', sand:0x8a7460, grass:0x3f7a4a, rock:0x4a3f3a },
+  { name:'Pulau Karang', x:330,  z:-260, r:70, h:11, biome:'coral',   sand:0xf7e3b0, grass:0x57b06a, rock:0xb08968 },
+  { name:'Pulau Kabut',  x:-380, z:150,  r:78, h:22, biome:'mist',    sand:0xd9c9a3, grass:0x2f6b4f, rock:0x5d6d66 },
+  { name:'Pulau Rempah', x:370,  z:170,  r:80, h:14, biome:'spice',   sand:0xf0cf8e, grass:0x6aa84f, rock:0x8a6a4e },
+  { name:'Pulau Danau',  x:40,   z:-420, r:72, h:18, biome:'lake',    sand:0xe8d8a8, grass:0x4c9a5f, rock:0x707a72 },
+  { name:'Pulau Pasir',  x:-120, z:420,  r:66, h:8,  biome:'dune',    sand:0xf6dc9a, grass:0x9ab86a, rock:0xc2a878 },
+  { name:'Pulau Bambu',  x:250,  z:430,  r:68, h:13, biome:'bamboo',  sand:0xe6d29a, grass:0x3e9e57, rock:0x6d7a5e },
+  { name:'Pulau Batu',   x:-520, z:-60,  r:62, h:26, biome:'stone',   sand:0xcbb894, grass:0x5d8a5a, rock:0x6e6a72 },
+  { name:'Pulau Bintang',x:540,  z:-40,  r:64, h:16, biome:'star',    sand:0xf4e2ae, grass:0x4a9e6e, rock:0x7a6a8a },
+  { name:'Pulau Ombak',  x:-260, z:-470, r:60, h:12, biome:'wave',    sand:0xf2dc9e, grass:0x55a86b, rock:0x7d8a8a },
+  { name:'Pulau Senja',  x:520,  z:380,  r:70, h:19, biome:'dusk',    sand:0xecc98f, grass:0x5f9e52, rock:0x8a5f63 },
+];
+const LANDMARK_KINDS = ['Lighthouse','Temple Gate','Volcano Shrine','Waterfall','Giant Banyan','Stone Circle','Windmill','Observatory','Coral Arch','Hot Spring','Sky Bridge','Dragon Statue'];
+const LANDMARK_NAMES = ['Mercusuar Fajar','Gerbang Candi','Pura Kawah','Air Terjun Perak','Beringin Raksasa','Lingkaran Batu','Kincir Angin','Menara Bintang','Lengkung Karang','Sumber Panas','Jembatan Langit','Patung Naga'];
+const HARBOR_NAMES = ['Pelabuhan Pagi','Dermaga Senja'];
+const NPC_NAMES = ['Sinta','Bimo','Dewi','Raka','Putri','Agus','Maya','Joko','Rina','Dimas','Sari','Eko','Laras','Bagas','Intan','Fajar','Ayu','Galih','Nia','Tono','Wulan','Yoga','Ratna','Hadi'];
+const NPC_ROLES = ['harbor keeper','spice trader','lantern maker','fisher','map inker','tide reader','boatwright','storyteller','pearl diver','kite maker','coffee roaster','bell keeper'];
+const VESSELS = [
+  { name:'Perahu Layar', speed:1.0,  color:0xb5651d, sail:0xfff3d6 },
+  { name:'Jukung Cepat', speed:1.25, color:0x1d7874, sail:0xffd166 },
+  { name:'Pinisi Kecil', speed:1.1,  color:0x7f4f24, sail:0xf4e2ae },
+  { name:'Katamaran',    speed:1.4,  color:0x2a9d8f, sail:0xffffff },
+  { name:'Kapal Rempah', speed:0.95, color:0x9d4edd, sail:0xffe5ec },
+  { name:'Naga Laut',    speed:1.6,  color:0xd90429, sail:0xffd166 },
+];
+const QUEST_VERBS = [
+  { kind:'deliver', text:(a,b)=>`Carry the sealed spice parcel from ${a} to the keeper at ${b}.` },
+  { kind:'visit',   text:(a,b)=>`Sail or walk to ${b} and light its beacon for ${a}.` },
+  { kind:'collect', text:(a,b)=>`Gather 3 tide shells near ${b} and bring word back to ${a}.` },
+  { kind:'deliver', text:(a,b)=>`Deliver the tide chart from ${a} to ${b} before the sea redraws it.` },
+  { kind:'visit',   text:(a,b)=>`Reach ${b}, ring the harbor bell, and return to ${a}.` },
+  { kind:'collect', text:(a,b)=>`Find 3 glowing pearls around ${b} for the keeper of ${a}.` },
+];
+function seededRand(seed){ let s=seed>>>0; return ()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; }; }
+const rand = seededRand(20261224);
+const LANDMARKS = [], HARBORS = [], NPCS = [], QUESTS = [], SANDBARS = [];
+ISLANDS.forEach((isl,i)=>{
+  for(let k=0;k<4;k++){
+    const ang=(k/4)*Math.PI*2 + i*0.7, dist=isl.r*(0.38+0.13*k);
+    LANDMARKS.push({ id:LANDMARKS.length, island:i, kind:LANDMARK_KINDS[(i+k*3)%12],
+      name:LANDMARK_NAMES[(i+k*3)%12]+' '+isl.name.replace('Pulau ',''),
+      x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist });
+  }
+  HARBOR_NAMES.forEach((hn,k)=>{
+    const ang=k*Math.PI + i*0.45;
+    HARBORS.push({ id:HARBORS.length, island:i, name:hn+' '+isl.name,
+      x:isl.x+Math.cos(ang)*(isl.r+7), z:isl.z+Math.sin(ang)*(isl.r+7), ang });
+  });
+  for(let k=0;k<2;k++){
+    const n=NPCS.length, ang=rand()*Math.PI*2, dist=isl.r*0.45;
+    NPCS.push({ id:n, name:NPC_NAMES[n], role:NPC_ROLES[n%12], island:i,
+      x:isl.x+Math.cos(ang)*dist, z:isl.z+Math.sin(ang)*dist, hue:rand() });
+  }
+});
+for(let q=0;q<36;q++){
+  const from=q%12, to=(q*5+3)%12===from?(from+1)%12:(q*5+3)%12, verb=QUEST_VERBS[q%6];
+  QUESTS.push({ id:q, kind:verb.kind, from, to, giver:from*2+(q%2),
+    title:['The Sealed Parcel','Beacon at Dawn','Shells of the Low Tide','The Redrawn Chart','Ring the Bell','Pearls for the Keeper'][q%6]+' '+(Math.floor(q/6)+1),
+    text:verb.text(ISLANDS[from].name, ISLANDS[to].name), reward:40+q*7 });
+}
+[[0,2],[0,4],[0,3],[0,5],[2,9],[4,11],[3,8],[6,7],[1,10],[5,2]].forEach(([a,b],i)=>{
+  SANDBARS.push({ id:i, a, b, name:'Sandbar Road '+(i+1)+' · '+ISLANDS[a].name+'–'+ISLANDS[b].name });
+});
+function groundHeight(x,z){
+  let h=-9;
+  for(const isl of ISLANDS){
+    const d=Math.hypot(x-isl.x,z-isl.z);
+    if(d<isl.r*1.25){
+      const t=Math.max(0,1-d/isl.r);
+      const dome=Math.pow(t,1.35)*isl.h;
+      const rim=d>isl.r*0.82&&d<isl.r*1.08?1.6:0;
+      h=Math.max(h,-2.2+dome+rim+Math.sin(x*0.05+z*0.04)*0.7*t);
+    }
+  }
+  for(const sb of SANDBARS){
+    const A=ISLANDS[sb.a],B=ISLANDS[sb.b];
+    const vx=B.x-A.x,vz=B.z-A.z,L2=vx*vx+vz*vz;
+    let t=((x-A.x)*vx+(z-A.z)*vz)/L2; t=Math.max(0,Math.min(1,t));
+    const px=A.x+vx*t,pz=A.z+vz*t,d=Math.hypot(x-px,z-pz);
+    if(d<17&&t>0.06&&t<0.94) h=Math.max(h,-1.15+Math.cos(d/17*Math.PI/2)*1.5);
+  }
+  return h;
+}
+
+/* ---------------- renderer / scene ---------------- */
+const params=new URLSearchParams(location.search);
+const SHOT=params.get('shot')?parseInt(params.get('shot'),10):0;
+let quality=params.get('gfx')||localStorage.getItem('nd-gfx')||'HD';
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='HD'?2:quality==='BALANCED'?1.5:1));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=quality!=='ECO';
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+document.getElementById('gl').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x9fd4e8,260,1150);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,3000);
+const sun=new THREE.DirectionalLight(0xffe2be,2.6);
+sun.castShadow=quality!=='ECO';
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-160;sun.shadow.camera.right=160;sun.shadow.camera.top=160;sun.shadow.camera.bottom=-160;
+sun.shadow.camera.far=700;sun.shadow.bias=-0.0004;
+scene.add(sun);scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(0xbfe3ff,0x2e5d4b,0.95));
+const fill=new THREE.DirectionalLight(0x8fa8c8,0.55);fill.position.set(-120,80,-60);scene.add(fill);
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+  uniforms:{top:{value:new THREE.Color(0x2e7fc2)},mid:{value:new THREE.Color(0x9fd4e8)},bot:{value:new THREE.Color(0xffe3b3)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform vec3 top,mid,bot;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=h>0.12?mix(mid,top,smoothstep(0.12,0.65,h)):mix(bot,mid,smoothstep(-0.08,0.12,h));gl_FragColor=vec4(c,1.0);}'});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1600,24,16),skyMat));
+const MAT={
+  trunk:new THREE.MeshStandardMaterial({color:0x7a5230,roughness:0.9}),
+  leaf:new THREE.MeshStandardMaterial({color:0x2e9e57,roughness:0.75}),
+  leaf2:new THREE.MeshStandardMaterial({color:0x57b06a,roughness:0.75}),
+  wood:new THREE.MeshStandardMaterial({color:0x9a6a3f,roughness:0.85}),
+  woodDark:new THREE.MeshStandardMaterial({color:0x6b4423,roughness:0.9}),
+  roof:new THREE.MeshStandardMaterial({color:0xb5522e,roughness:0.8}),
+  roof2:new THREE.MeshStandardMaterial({color:0x7a4a8a,roughness:0.8}),
+  wall:new THREE.MeshStandardMaterial({color:0xf3e2c2,roughness:0.85}),
+  stone:new THREE.MeshStandardMaterial({color:0x8d8d99,roughness:0.95}),
+  gold:new THREE.MeshStandardMaterial({color:0xffc53d,roughness:0.35,metalness:0.65,emissive:0x664400}),
+  lamp:new THREE.MeshStandardMaterial({color:0xffe9a8,emissive:0xffb703,emissiveIntensity:1.6}),
+  white:new THREE.MeshStandardMaterial({color:0xf8f4ea,roughness:0.7}),
+  red:new THREE.MeshStandardMaterial({color:0xd90429,roughness:0.6}),
+};
+function box(w,h,d,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function cyl(rt,rb,h,mat,x,y,z,parent,seg){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||10),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function cone(r,h,mat,x,y,z,parent,seg){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg||10),mat);m.position.set(x,y,z);m.castShadow=true;(parent||scene).add(m);return m;}
+function sph(r,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,11),mat);m.position.set(x,y,z);m.castShadow=true;(parent||scene).add(m);return m;}
+/* sea */
+const seaMat=new THREE.MeshStandardMaterial({color:0x1177aa,roughness:0.22,metalness:0.08,transparent:true,opacity:0.92});
+const sea=new THREE.Mesh(new THREE.CircleGeometry(1500,64),seaMat);
+sea.rotation.x=-Math.PI/2;sea.receiveShadow=true;scene.add(sea);
+/* terrain: one heightfield mesh, vertex colours by height + biome */
+(function buildTerrain(){
+  const SIZE=1500,SEG=190;
+  const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position,colors=[];
+  const cSand=new THREE.Color(),cGrass=new THREE.Color(),cRock=new THREE.Color(),cDeep=new THREE.Color(0x0b4f71),c=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),h=groundHeight(x,z);pos.setY(i,h);
+    let isl=ISLANDS[0],best=1e9;
+    for(const s of ISLANDS){const d=Math.hypot(x-s.x,z-s.z)-s.r;if(d<best){best=d;isl=s;}}
+    cSand.setHex(isl.sand);cGrass.setHex(isl.grass);cRock.setHex(isl.rock);
+    if(h<0.4)c.copy(cDeep).lerp(cSand,Math.max(0,(h+4)/4.4));
+    else if(h<2.4)c.copy(cSand);
+    else if(h<isl.h*0.62)c.copy(cGrass).offsetHSL(0,0,Math.sin(x*0.11+z*0.09)*0.035);
+    else c.copy(cRock).lerp(cGrass,0.25);
+    colors.push(c.r,c.g,c.b);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.92}));
+  ground.receiveShadow=true;scene.add(ground);
+})();
+
+/* ---------------- world dressing ---------------- */
+const animated={palms:[],beacons:[],flags:[],smoke:[]};
+function palm(x,z,s){
+  const y=groundHeight(x,z);if(y<1.2)return;
+  const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s||1);
+  const lean=(rand()-0.5)*0.35;
+  const trunk=cyl(0.22,0.34,6.4,MAT.trunk,lean*2.2,3.2,0,g,7);trunk.rotation.z=lean;
+  const top=new THREE.Group();top.position.set(lean*4.6,6.5,0);g.add(top);
+  for(let i=0;i<7;i++){
+    const leaf=box(4.6,0.09,0.85,i%2?MAT.leaf:MAT.leaf2,1.9,0.25,0,top);
+    const holder=new THREE.Group();holder.rotation.y=i/7*Math.PI*2;holder.rotation.z=-0.42-rand()*0.25;
+    top.add(holder);holder.add(leaf);leaf.position.set(2.1,0,0);
+  }
+  sph(0.34,MAT.woodDark,0.3,-0.3,0.2,top);sph(0.3,MAT.woodDark,-0.3,-0.35,-0.15,top);
+  scene.add(g);animated.palms.push({top,phase:rand()*9});
+}
+function house(x,z,rot,big){
+  const y=groundHeight(x,z);if(y<1.4)return;
+  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rot;
+  const w=big?7:5,d=big?6:4.4,h=big?3.6:2.9;
+  box(w,h,d,MAT.wall,0,h/2+0.7,0,g);
+  for(const sx of[-1,1])for(const sz of[-1,1])cyl(0.16,0.16,0.9,MAT.woodDark,sx*(w/2-0.4),0.45,sz*(d/2-0.4),g,6);
+  const roof=cone(Math.max(w,d)*0.82,big?3.4:2.7,rand()>0.5?MAT.roof:MAT.roof2,0,h+0.7+(big?1.7:1.35),0,g,4);
+  roof.rotation.y=Math.PI/4;roof.scale.set(1,1,d/w);
+  box(1.1,2.0,0.12,MAT.woodDark,0,1.7,d/2+0.04,g);
+  box(1.0,0.9,0.1,MAT.lamp,-w/4,2.3,d/2+0.04,g);box(1.0,0.9,0.1,MAT.lamp,w/4,2.3,d/2+0.04,g);
+  scene.add(g);
+}
+function landmarkMesh(lm){
+  const y=Math.max(groundHeight(lm.x,lm.z),1.6);
+  const g=new THREE.Group();g.position.set(lm.x,y,lm.z);scene.add(g);
+  const k=lm.kind;
+  if(k==='Lighthouse'||k==='Observatory'){
+    cyl(1.7,2.5,15,MAT.white,0,7.5,0,g,12);
+    for(let i=0;i<3;i++)cyl(2.15-i*0.22,2.3-i*0.22,1.7,MAT.red,0,3.4+i*4.2,0,g,12);
+    cyl(1.5,1.5,2.0,MAT.lamp,0,16,0,g,10);cone(2.1,2.2,MAT.red,0,18,0,g,10);
+  }else if(k==='Temple Gate'||k==='Sky Bridge'){
+    for(const sx of[-1,1]){box(2.2,13,2.2,MAT.stone,sx*4.4,6.5,0,g);cone(2.2,4.4,MAT.roof,sx*4.4,15.2,0,g,4);}
+    box(11.5,1.7,2.6,MAT.woodDark,0,12.6,0,g);box(8.5,1.3,2.2,MAT.roof,0,14.2,0,g);
+  }else if(k==='Dragon Statue'){
+    cyl(2.6,3.4,2.2,MAT.stone,0,1.1,0,g,10);
+    const body=sph(2.5,new THREE.MeshStandardMaterial({color:0x2a9d8f,roughness:0.45,metalness:0.25}),0,4.6,0,g);body.scale.set(1,1.25,0.85);
+    sph(1.55,new THREE.MeshStandardMaterial({color:0x2a9d8f,roughness:0.45}),0,8.4,0.7,g);
+    cone(0.42,2.4,MAT.gold,-0.8,10.3,0.4,g,6);cone(0.42,2.4,MAT.gold,0.8,10.3,0.4,g,6);
+    sph(0.3,MAT.lamp,-0.55,8.7,2.0,g);sph(0.3,MAT.lamp,0.55,8.7,2.0,g);
+    const tail=cone(1.1,7,MAT.gold,0,4.4,-3.4,g,8);tail.rotation.x=1.15;
+  }else if(k==='Giant Banyan'){
+    cyl(1.6,2.6,9,MAT.trunk,0,4.5,0,g,9);
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;sph(4.6-i*0.35,i%2?MAT.leaf:MAT.leaf2,Math.cos(a)*3.6,10.6+Math.sin(i*2.3)*1.2,Math.sin(a)*3.6,g);}
+    sph(5.4,MAT.leaf,0,13,0,g);
+  }else if(k==='Stone Circle'){
+    for(let i=0;i<9;i++){const a=i/9*Math.PI*2;const st=box(1.7,5.6,1.1,MAT.stone,Math.cos(a)*7,2.8,Math.sin(a)*7,g);st.rotation.y=-a;st.rotation.z=Math.sin(i*3)*0.07;}
+    cyl(1.5,1.9,2.6,MAT.gold,0,1.3,0,g,9);
+  }else if(k==='Windmill'){
+    cyl(2.2,3.2,11,MAT.wall,0,5.5,0,g,10);cone(3.4,3,MAT.roof,0,12.5,0,g,10);
+    const blades=new THREE.Group();blades.position.set(0,10.4,2.9);g.add(blades);
+    for(let i=0;i<4;i++){const b=box(0.8,7.6,0.14,MAT.white,0,3.4,0,blades);const hold=new THREE.Group();hold.rotation.z=i*Math.PI/2;blades.add(hold);hold.add(b);}
+    animated.flags.push({obj:blades,spin:0.55});
+  }else if(k==='Waterfall'||k==='Hot Spring'||k==='Coral Arch'){
+    for(let i=0;i<5;i++){const a=i/5*Math.PI*2;sph(2.2+rand()*1.6,MAT.stone,Math.cos(a)*4.6,1.2,Math.sin(a)*4.6,g);}
+    const pool=cyl(4.4,4.4,0.35,new THREE.MeshStandardMaterial({color:0x35c4dd,roughness:0.15,transparent:true,opacity:0.88}),0,0.55,0,g,22);
+    pool.castShadow=false;
+    if(k==='Waterfall'){box(2.6,11,0.5,new THREE.MeshStandardMaterial({color:0xbfefff,roughness:0.1,transparent:true,opacity:0.75}),0,6,-4.4,g);box(5.5,12,3,MAT.stone,0,6,-6.4,g);}
+    if(k==='Coral Arch'){const arch=new THREE.Mesh(new THREE.TorusGeometry(5.4,1.0,9,20,Math.PI),new THREE.MeshStandardMaterial({color:0xff8fa3,roughness:0.6}));arch.position.y=0.6;arch.castShadow=true;g.add(arch);}
+  }else{ /* shrine */
+    box(8,1.2,8,MAT.stone,0,0.6,0,g);box(6,1.1,6,MAT.stone,0,1.7,0,g);
+    for(let i=0;i<4;i++)cone(3.6-i*0.65,2.1,MAT.roof,0,3.4+i*1.85,0,g,4).rotation.y=Math.PI/4;
+    sph(0.85,MAT.gold,0,11.4,0,g);
+  }
+  const beam=cyl(0.34,0.7,26,new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.30,depthWrite:false}),0,15,0,g,8);
+  beam.castShadow=false;
+  animated.beacons.push({beam,lm,lit:false});
+  return g;
+}
+LANDMARKS.forEach(landmarkMesh);
+ISLANDS.forEach((isl,i)=>{
+  const nPalm=quality==='ECO'?26:44;
+  for(let p=0;p<nPalm;p++){const a=rand()*Math.PI*2,d=isl.r*(0.35+rand()*0.58);palm(isl.x+Math.cos(a)*d,isl.z+Math.sin(a)*d,0.85+rand()*0.6);}
+  for(let hh=0;hh<9;hh++){const a=rand()*Math.PI*2,d=isl.r*(0.24+rand()*0.4);house(isl.x+Math.cos(a)*d,isl.z+Math.sin(a)*d,rand()*Math.PI*2,hh===0);}
+  if(isl.biome==='volcano'){
+    const lava=cyl(6,9,2.4,new THREE.MeshStandardMaterial({color:0xff5a1f,emissive:0xd63c00,emissiveIntensity:1.5}),isl.x,groundHeight(isl.x,isl.z)+0.6,isl.z,scene,16);
+    animated.smoke.push({x:isl.x,y:groundHeight(isl.x,isl.z)+3,z:isl.z});
+  }
+  if(isl.biome==='gold'){ /* Monas-like golden obelisk, original */
+    const y=groundHeight(isl.x,isl.z);
+    cyl(3.4,5.2,3,MAT.stone,isl.x,y+1.5,isl.z,scene,10);
+    cyl(0.7,2.4,26,MAT.white,isl.x,y+16,isl.z,scene,8);
+    cone(2.0,5.5,MAT.gold,isl.x,y+31.5,isl.z,scene,8);
+  }
+});
+HARBORS.forEach(hb=>{
+  const g=new THREE.Group();g.position.set(hb.x,0,hb.z);g.rotation.y=-hb.ang;scene.add(g);
+  box(20,0.7,5,MAT.wood,0,1.15,0,g);
+  for(let i=-4;i<=4;i++){cyl(0.28,0.28,3.4,MAT.woodDark,i*2.3,0,2.1,g,6);cyl(0.28,0.28,3.4,MAT.woodDark,i*2.3,0,-2.1,g,6);}
+  cyl(0.18,0.18,6.4,MAT.woodDark,8.6,4.4,0,g,6);
+  const flag=box(3.0,1.7,0.08,new THREE.MeshStandardMaterial({color:0xffd166,side:THREE.DoubleSide}),10.2,6.7,0,g);
+  animated.flags.push({obj:flag,wave:true,phase:rand()*9});
+  sph(0.55,MAT.lamp,-8.6,3.1,0,g);cyl(0.14,0.14,3,MAT.woodDark,-8.6,1.5,0,g,6);
+});
+/* clouds */
+const clouds=[];
+for(let i=0;i<42;i++){
+  const g=new THREE.Group();const cx=(rand()-0.5)*1500,cz=(rand()-0.5)*1500;
+  g.position.set(cx,120+rand()*70,cz);
+  const cm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:0.88});
+  for(let k=0;k<4;k++){const s=sph(9+rand()*11,cm,k*11-16,rand()*3,rand()*7-3,g);s.scale.y=0.42;s.castShadow=false;}
+  scene.add(g);clouds.push({g,speed:1.4+rand()*1.8});
+}
+/* collectible tide shells / pearls: 120 */
+const shells=[];
+(function scatterShells(){
+  const geo=new THREE.SphereGeometry(0.75,10,8);
+  const mat=new THREE.MeshStandardMaterial({color:0xffe9f3,roughness:0.3,emissive:0x884466,emissiveIntensity:0.55});
+  for(let i=0;i<120;i++){
+    const isl=ISLANDS[i%12],a=rand()*Math.PI*2,d=isl.r*(0.72+rand()*0.3);
+    const x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d;
+    const m=new THREE.Mesh(geo,mat);m.position.set(x,Math.max(groundHeight(x,z),0.2)+0.8,z);
+    m.scale.set(1,0.62,1);scene.add(m);shells.push({m,taken:false,phase:rand()*9});
+  }
+})();
+
+/* ---------------- characters & vessels ---------------- */
+function person(shirt,pants,hat){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0xc68863,roughness:0.7});
+  const shirtM=new THREE.MeshStandardMaterial({color:shirt,roughness:0.8});
+  const pantsM=new THREE.MeshStandardMaterial({color:pants,roughness:0.85});
+  const legL=box(0.42,1.5,0.46,pantsM,-0.28,0.75,0,g),legR=box(0.42,1.5,0.46,pantsM,0.28,0.75,0,g);
+  legL.geometry.translate(0,-0.55,0);legL.position.y=1.3;legR.geometry=legL.geometry;legR.position.y=1.3;
+  const torso=box(1.15,1.5,0.68,shirtM,0,2.25,0,g);
+  box(0.95,0.5,0.2,MAT.gold,0,1.62,0.36,g);
+  const armGeo=new THREE.BoxGeometry(0.36,1.35,0.4);armGeo.translate(0,-0.5,0);
+  const armL=new THREE.Mesh(armGeo,shirtM);armL.position.set(-0.78,2.85,0);armL.castShadow=true;g.add(armL);
+  const armR=new THREE.Mesh(armGeo,shirtM);armR.position.set(0.78,2.85,0);armR.castShadow=true;g.add(armR);
+  sph(0.52,skin,0,3.55,0,g);
+  sph(0.09,MAT.woodDark,-0.18,3.62,0.47,g);sph(0.09,MAT.woodDark,0.18,3.62,0.47,g);
+  if(hat==='cap'){cyl(0.56,0.58,0.34,MAT.red,0,3.98,0,g,12);box(0.8,0.09,0.6,MAT.red,0,3.86,0.62,g);}
+  else if(hat==='cone'){cone(1.05,0.75,new THREE.MeshStandardMaterial({color:0xe8cf8f,roughness:0.9}),0,4.05,0,g,14);}
+  else if(hat==='hijab'){const hj=sph(0.62,new THREE.MeshStandardMaterial({color:shirt,roughness:0.85}),0,3.62,-0.08,g);hj.scale.set(1,1.18,1);}
+  else{const hair=sph(0.55,MAT.woodDark,0,3.72,-0.1,g);hair.scale.set(1,0.82,1);}
+  box(0.85,1.1,0.42,new THREE.MeshStandardMaterial({color:0x2a9d8f,roughness:0.8}),0,2.3,-0.58,g);
+  return {g,legL,legR,armL,armR,torso};
+}
+const playerRig=person(0xff8c42,0x264653,'cap');scene.add(playerRig.g);
+NPCS.forEach(npc=>{
+  const hats=['cone','hijab','cap','hair'];
+  npc.rig=person(new THREE.Color().setHSL(npc.hue,0.62,0.52).getHex(),0x3a4a5a,hats[npc.id%4]);
+  npc.homeX=npc.x;npc.homeZ=npc.z;npc.tx=npc.x;npc.tz=npc.z;npc.wait=rand()*4;npc.phase=rand()*9;
+  npc.rig.g.position.set(npc.x,groundHeight(npc.x,npc.z),npc.z);
+  scene.add(npc.rig.g);
+  const mark=sph(0.34,MAT.gold,0,4.9,0,npc.rig.g);mark.castShadow=false;npc.mark=mark;
+});
+function vesselMesh(v){
+  const g=new THREE.Group();
+  const hullM=new THREE.MeshStandardMaterial({color:v.color,roughness:0.55});
+  const hull=box(3.4,1.5,10.5,hullM,0,0.75,0,g);hull.scale.set(1,1,1);
+  const bow=cone(1.72,4.6,hullM,0,0.78,7.2,g,4);bow.rotation.x=Math.PI/2;bow.rotation.y=Math.PI/4;bow.scale.set(1,1,0.48);
+  box(3.0,0.35,9.6,MAT.wood,0,1.62,0,g);
+  box(2.2,1.5,2.6,MAT.wall,0,2.5,-2.6,g);cone(2.0,1.5,MAT.roof,0,4.0,-2.6,g,4).rotation.y=Math.PI/4;
+  cyl(0.16,0.2,9.5,MAT.woodDark,0,6.2,0.8,g,7);
+  const sailShape=new THREE.Shape();sailShape.moveTo(0,0);sailShape.lineTo(0,7.6);sailShape.lineTo(4.6,0.7);sailShape.closePath();
+  const sail=new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
+    new THREE.MeshStandardMaterial({color:v.sail,side:THREE.DoubleSide,roughness:0.85}));
+  sail.position.set(0.12,2.2,0.8);sail.rotation.y=Math.PI/2;sail.castShadow=true;g.add(sail);
+  const flag=box(1.7,0.95,0.07,MAT.red,0.9,10.9,0.8,g);
+  animated.flags.push({obj:flag,wave:true,phase:rand()*9});
+  sph(0.5,MAT.lamp,0,2.6,5.6,g);
+  return g;
+}
+const vesselObjs=VESSELS.map((v,i)=>{
+  const hb=HARBORS[i*4%24];
+  const g=vesselMesh(v);
+  const x=hb.x+Math.cos(hb.ang)*13,z=hb.z+Math.sin(hb.ang)*13;
+  g.position.set(x,0,z);g.rotation.y=-hb.ang+Math.PI/2;scene.add(g);
+  return {def:v,g,x,z,heading:g.rotation.y,home:hb};
+});
+/* quest route beam + marker */
+const routeBeam=cyl(0.55,1.1,60,new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.4,depthWrite:false}),0,30,0,scene,10);
+routeBeam.castShadow=false;
+const routeRing=new THREE.Mesh(new THREE.TorusGeometry(5,0.4,8,28),new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:0.85}));
+routeRing.rotation.x=Math.PI/2;scene.add(routeRing);
+
+/* ---------------- game state ---------------- */
+const S={
+  mode:'title', px:14, pz:34, py:0, vy:0, heading:2.6, camYaw:2.6, camPitch:0.42,
+  sailing:null, quest:0, questStage:'talk', shells:0, coins:0, xp:0, level:1,
+  hour:TUNING.startHour, tidePhase:0.18, weather:'Clear', weatherT:40,
+  visited:new Set(), lit:new Set(), dialog:null, time:0, walkPhase:0, speedNow:0,
+};
+function saveGame(){
+  try{localStorage.setItem(TUNING.saveKey,JSON.stringify({px:S.px,pz:S.pz,quest:S.quest,stage:S.questStage,
+    shells:S.shells,coins:S.coins,xp:S.xp,level:S.level,hour:S.hour,lit:[...S.lit],visited:[...S.visited]}));}catch(e){}
+}
+function loadGame(){
+  try{const d=JSON.parse(localStorage.getItem(TUNING.saveKey));if(!d)return false;
+    S.px=d.px;S.pz=d.pz;S.quest=d.quest;S.questStage=d.stage;S.shells=d.shells;S.coins=d.coins;
+    S.xp=d.xp;S.level=d.level;S.hour=d.hour;S.lit=new Set(d.lit);S.visited=new Set(d.visited);return true;
+  }catch(e){return false;}
+}
+const hasSave=!!localStorage.getItem(TUNING.saveKey);
+document.getElementById('continueBtn').style.display=hasSave?'':'none';
+/* ---------------- audio: procedural gamelan + sea ---------------- */
+let AC=null,musicTimer=null;
+function audio(){
+  if(AC)return AC;
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const master=AC.createGain();master.gain.value=0.9;
+  const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination);
+  AC._master=master;
+  const scale=[261.63,293.66,329.63,392,440,523.25,587.33,659.25];
+  let step=0;
+  const pluck=(f,t,vol,dur,type)=>{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'triangle';o.frequency.value=f;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05);
+  };
+  musicTimer=setInterval(()=>{
+    if(!AC||AC.state!=='running')return;
+    const t=AC.currentTime+0.06;
+    const pat=[0,2,4,2,5,4,2,1,0,2,4,7,5,4,2,1];
+    pluck(scale[pat[step%16]],t,0.20,1.1);
+    if(step%4===0)pluck(scale[pat[step%16]]/2,t,0.16,2.2,'sine');
+    if(step%8===4)pluck(1567.98,t,0.05,1.6,'sine');
+    step++;
+  },430);
+  return AC;
+}
+function sfx(kind){
+  if(!AC)return;const t=AC.currentTime;
+  const tone=(f0,f1,dur,vol,type)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';
+    o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t+dur);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    o.connect(g);g.connect(AC._master);o.start(t);o.stop(t+dur+0.05);};
+  if(kind==='pickup')tone(880,1320,0.22,0.22);
+  else if(kind==='quest'){tone(523,523,0.3,0.24);setTimeout(()=>tone(784,1046,0.45,0.24),140);}
+  else if(kind==='bell')tone(1174,1174,1.4,0.26);
+  else if(kind==='splash')tone(300,90,0.4,0.16,'triangle');
+  else if(kind==='talk')tone(660,880,0.14,0.15);
+}
+/* ---------------- input ---------------- */
+const keys={};let joyVec={x:0,y:0};
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='KeyE')interact();
+  if(e.code==='KeyM')toggleMap();
+  if(e.code==='KeyQ')toggleQuestLog();
+  if(e.code==='Space')e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+let dragging=false,lastMX=0,lastMY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastMX=e.clientX;lastMY=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{
+  if(!dragging||S.mode!=='play')return;
+  S.camYaw-=(e.clientX-lastMX)*0.0052;
+  S.camPitch=Math.max(0.08,Math.min(1.15,S.camPitch+(e.clientY-lastMY)*0.004));
+  lastMX=e.clientX;lastMY=e.clientY;
+});
+const joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');
+let joyId=null;
+joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);});
+joy.addEventListener('pointermove',e=>{
+  if(e.pointerId!==joyId)return;
+  const r=joy.getBoundingClientRect();
+  let dx=(e.clientX-(r.left+r.width/2))/(r.width/2),dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
+  joyVec={x:dx,y:dy};knob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`;
+});
+const joyEnd=()=>{joyId=null;joyVec={x:0,y:0};knob.style.transform='translate(-50%,-50%)';};
+joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
+document.getElementById('btnAct').addEventListener('click',()=>interact());
+document.getElementById('btnJump').addEventListener('click',()=>{keys.Space=true;setTimeout(()=>keys.Space=false,180);});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ---------------- HUD / quests ---------------- */
+const $=id=>document.getElementById(id);
+let toastT=null;
+function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,3200);}
+function tideLevel(){return Math.sin(S.tidePhase*Math.PI*2)*TUNING.tideAmp;}
+function tideLabel(){const v=tideLevel();return v<-1.2?'LOW TIDE — sandbar roads open':v>1.2?'HIGH TIDE — sail the shallows':'Tide turning';}
+function questTarget(){
+  const q=QUESTS[S.quest%36];
+  if(S.questStage==='talk'){const n=NPCS[q.giver];return {x:n.x,z:n.z,label:'Talk to '+n.name+' the '+n.role+' · '+ISLANDS[q.from].name};}
+  if(S.questStage==='go'){
+    if(q.kind==='collect')return {x:ISLANDS[q.to].x,z:ISLANDS[q.to].z,label:'Gather tide shells around '+ISLANDS[q.to].name+' ('+Math.min(3,S.questShells||0)+'/3)'};
+    const lm=LANDMARKS[q.to*4+(q.id%4)];
+    return {x:lm.x,z:lm.z,label:(q.kind==='deliver'?'Deliver to ':'Reach ')+lm.name+' · '+ISLANDS[q.to].name};
+  }
+  const n=NPCS[q.giver];return {x:n.x,z:n.z,label:'Return to '+n.name+' · '+ISLANDS[q.from].name};
+}
+function refreshHUD(){
+  const q=QUESTS[S.quest%36],t=questTarget();
+  const dist=Math.round(Math.hypot(t.x-S.px,t.z-S.pz));
+  $('quest').innerHTML=`<b>Quest ${S.quest+1}/36 · ${q.title}</b><br>${t.label} · ${dist} m<br><span style="color:#9fe8ff">${tideLabel()} · ${S.weather}</span>`;
+  const hh=Math.floor(S.hour),mm=Math.floor((S.hour-hh)*60);
+  $('stats').innerHTML=`<b>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</b> · Lv <b>${S.level}</b><br>🪙 <b>${S.coins}</b> · 🐚 <b>${S.shells}</b>/120<br>🗼 <b>${S.lit.size}</b>/48 landmarks`;
+  routeBeam.position.set(t.x,30,t.z);routeRing.position.set(t.x,Math.max(groundHeight(t.x,t.z),tideLevel())+1.2,t.z);
+}
+function showDialog(who,what){S.dialog={who,what};$('dialog').style.display='block';
+  $('dialog').querySelector('.who').textContent=who;$('dialog').querySelector('.what').textContent=what;}
+function hideDialog(){S.dialog=null;$('dialog').style.display='none';}
+function completeQuest(){
+  const q=QUESTS[S.quest%36];
+  S.coins+=q.reward;S.xp+=60;S.quest++;S.questStage='talk';S.questShells=0;
+  if(S.xp>=S.level*180){S.level++;toast('⭐ Level '+S.level+'! The sea knows your name.');}
+  else toast('✅ Quest complete! +'+q.reward+' coins');
+  sfx('quest');saveGame();refreshHUD();
+}
+function nearestNPC(){let best=null,bd=1e9;for(const n of NPCS){const d=Math.hypot(n.x-S.px,n.z-S.pz);if(d<bd){bd=d;best=n;}}return {npc:best,dist:bd};}
+function nearestVessel(){let best=null,bd=1e9;for(const v of vesselObjs){const d=Math.hypot(v.x-S.px,v.z-S.pz);if(d<bd){bd=d;best=v;}}return {vessel:best,dist:bd};}
+function interact(){
+  if(S.mode!=='play')return;
+  audio();if(AC.state==='suspended')AC.resume();
+  if(S.dialog){hideDialog();return;}
+  if(S.sailing){
+    const g=groundHeight(S.px,S.pz);
+    if(g>0.4){S.sailing=null;toast('⚓ You step ashore.');sfx('splash');}
+    else toast('🌊 Too deep here — sail to a shore or harbor to step off.');
+    return;
+  }
+  const {npc,dist}=nearestNPC(),q=QUESTS[S.quest%36];
+  if(dist<TUNING.interactRange&&npc){
+    sfx('talk');
+    if(npc.id===q.giver&&S.questStage==='talk'){
+      showDialog(npc.name+' the '+npc.role+' · '+ISLANDS[npc.island].name,q.text+' Reward: '+q.reward+' coins. Follow the gold beam — and mind the tide.');
+      S.questStage='go';S.questShells=0;saveGame();refreshHUD();return;
+    }
+    if(npc.id===q.giver&&S.questStage==='return'){
+      showDialog(npc.name+' the '+npc.role,'You made it back before the sea redrew the road. The archipelago thanks you, courier.');
+      completeQuest();return;
+    }
+    const lines=[
+      'At low tide you can walk the sandbar roads. At high tide, only a hull will do.',
+      'Every dawn the map is a rumor. The tide decides which roads are true today.',
+      'Light a landmark beacon and its gold beam will guide you home at night.',
+      'Six vessels wait at the great harbors. The Naga Laut is fastest, if you can find her.',
+      'Shells glow along every shore — 120 of them, if your pockets are deep enough.'];
+    showDialog(npc.name+' the '+npc.role+' · '+ISLANDS[npc.island].name,lines[(npc.id+S.quest)%lines.length]);
+    return;
+  }
+  const nv=nearestVessel();
+  if(nv.dist<13&&nv.vessel){
+    S.sailing=nv.vessel;S.px=nv.vessel.x;S.pz=nv.vessel.z;
+    toast('⛵ Aboard the '+nv.vessel.def.name+'! W/S sail · A/D steer · E step ashore');
+    sfx('splash');return;
+  }
+  const lm=LANDMARKS.find(l=>Math.hypot(l.x-S.px,l.z-S.pz)<TUNING.questRange);
+  if(lm)lightLandmark(lm);
+}
+function lightLandmark(lm){
+  if(!S.lit.has(lm.id)){
+    S.lit.add(lm.id);S.coins+=25;S.xp+=25;
+    const b=animated.beacons.find(x=>x.lm===lm);if(b){b.lit=true;b.beam.material.opacity=0.55;b.beam.material.color.setHex(0x7CFC9A);}
+    toast('🗼 '+lm.name+' lit! +25 coins · '+S.lit.size+'/48');
+    sfx('bell');saveGame();refreshHUD();
+  }else toast('🗼 '+lm.name+' · '+lm.kind);
+}
+function toggleMap(){
+  const el=$('bigmap');const open=el.style.display!=='flex';
+  el.style.display=open?'flex':'none';if(open)drawMap($('bigmapCanvas').getContext('2d'),880,true);
+}
+function toggleQuestLog(){
+  const p=$('panel');
+  if(p.style.display==='flex'){p.style.display='none';return;}
+  const rows=QUESTS.map((q,i)=>`<div>${i<S.quest?'✅':i===S.quest?'▶️':'🔒'} <b>${q.title}</b> — ${ISLANDS[q.from].name} → ${ISLANDS[q.to].name} · ${q.reward} coins</div>`).join('');
+  $('panelCard').innerHTML=`<h2>QUEST LOG · ${Math.min(S.quest,36)}/36 complete</h2><div class="cols">${rows}</div><p>Press Q to close.</p>`;
+  p.style.display='flex';
+}
+$('panel').addEventListener('click',()=>$('panel').style.display='none');
+$('bigmap').addEventListener('click',()=>$('bigmap').style.display='none');
+function drawMap(ctx,size,big){
+  const scale=size/1350,cx=size/2,cy=size/2;
+  ctx.fillStyle='#0a3d5c';ctx.fillRect(0,0,size,size);
+  const grd=ctx.createRadialGradient(cx,cy,50,cx,cy,size*0.62);
+  grd.addColorStop(0,'rgba(53,196,221,0.35)');grd.addColorStop(1,'rgba(4,24,44,0.25)');
+  ctx.fillStyle=grd;ctx.fillRect(0,0,size,size);
+  ctx.strokeStyle=tideLevel()<-1.2?'rgba(255,209,102,0.95)':'rgba(255,209,102,0.28)';
+  ctx.lineWidth=big?7:4;ctx.setLineDash([10,7]);
+  for(const sb of SANDBARS){const A=ISLANDS[sb.a],B=ISLANDS[sb.b];ctx.beginPath();
+    ctx.moveTo(cx+A.x*scale,cy+A.z*scale);ctx.lineTo(cx+B.x*scale,cy+B.z*scale);ctx.stroke();}
+  ctx.setLineDash([]);
+  for(const isl of ISLANDS){
+    ctx.beginPath();ctx.arc(cx+isl.x*scale,cy+isl.z*scale,isl.r*scale,0,7);
+    ctx.fillStyle='#'+new THREE.Color(isl.grass).getHexString();ctx.fill();
+    ctx.lineWidth=big?5:3;ctx.strokeStyle='#f2d492';ctx.stroke();
+    if(big){ctx.fillStyle='#fff';ctx.font='bold 21px sans-serif';ctx.textAlign='center';
+      ctx.shadowColor='#000';ctx.shadowBlur=6;ctx.fillText(isl.name,cx+isl.x*scale,cy+isl.z*scale+7);ctx.shadowBlur=0;}
+  }
+  for(const lm of LANDMARKS){ctx.fillStyle=S.lit.has(lm.id)?'#7CFC9A':'#ffd166';
+    ctx.beginPath();ctx.arc(cx+lm.x*scale,cy+lm.z*scale,big?5:3,0,7);ctx.fill();}
+  const t=questTarget();
+  ctx.strokeStyle='#ffd166';ctx.lineWidth=big?4:3;ctx.beginPath();
+  ctx.moveTo(cx+S.px*scale,cy+S.pz*scale);ctx.lineTo(cx+t.x*scale,cy+t.z*scale);ctx.stroke();
+  ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(cx+t.x*scale,cy+t.z*scale,big?11:7,0,7);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx+S.px*scale,cy+S.pz*scale,big?10:6,0,7);ctx.fill();
+  ctx.strokeStyle='#d90429';ctx.lineWidth=3;ctx.stroke();
+  if(big){ctx.fillStyle='#dff6ff';ctx.font='bold 24px sans-serif';ctx.textAlign='left';
+    ctx.fillText('NUSANTARA DRIFT — '+(tideLevel()<-1.2?'LOW TIDE: sandbar roads open':'tide roads drowned, sail them'),24,40);}
+}
+
+/* ---------------- simulation ---------------- */
+const WEATHERS=['Clear','Golden Breeze','Rain Squall','Sea Mist','Storm'];
+let rainPts=null;
+(function makeRain(){
+  const n=900,pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){pos[i*3]=(rand()-0.5)*260;pos[i*3+1]=rand()*90;pos[i*3+2]=(rand()-0.5)*260;}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  rainPts=new THREE.Points(geo,new THREE.PointsMaterial({color:0xbfe3ff,size:0.55,transparent:true,opacity:0.75}));
+  rainPts.visible=false;scene.add(rainPts);
+})();
+function updateSky(){
+  const dayFrac=(S.hour-6)/12; /* 0 sunrise, 1 sunset */
+  const sunAng=dayFrac*Math.PI;
+  const elev=Math.sin(sunAng),azim=Math.cos(sunAng);
+  const isDay=S.hour>5.6&&S.hour<18.6;
+  const dusk=Math.max(0,1-Math.abs(elev)*2.6);
+  sun.position.set(S.px+azim*320,Math.max(elev,0.04)*340+30,S.pz+150);
+  sun.target.position.set(S.px,0,S.pz);
+  sun.intensity=isDay?1.1+elev*1.9:0.22;
+  sun.color.setHSL(0.09+dusk*0.0,0.75*dusk+0.18,0.72-dusk*0.08);
+  const top=new THREE.Color(),mid=new THREE.Color(),bot=new THREE.Color();
+  if(!isDay){top.setHex(0x07122e);mid.setHex(0x14335e);bot.setHex(0x2c4a72);}
+  else{top.setHex(0x2e7fc2).lerp(new THREE.Color(0x3a4a9e),dusk*0.7);
+    mid.setHex(0x9fd4e8).lerp(new THREE.Color(0xff9e6b),dusk*0.75);
+    bot.setHex(0xffe3b3).lerp(new THREE.Color(0xff7b54),dusk*0.8);}
+  if(S.weather==='Rain Squall'||S.weather==='Storm'){top.lerp(new THREE.Color(0x33404f),0.65);mid.lerp(new THREE.Color(0x5a6b7a),0.6);}
+  if(S.weather==='Sea Mist'){mid.lerp(new THREE.Color(0xdfe9ee),0.7);bot.lerp(new THREE.Color(0xe8eef0),0.6);}
+  skyMat.uniforms.top.value.copy(top);skyMat.uniforms.mid.value.copy(mid);skyMat.uniforms.bot.value.copy(bot);
+  scene.fog.color.copy(mid);
+  scene.fog.near=S.weather==='Sea Mist'?70:S.weather==='Storm'?130:260;
+  scene.fog.far=S.weather==='Sea Mist'?420:S.weather==='Storm'?700:1150;
+  seaMat.color.setHex(isDay?0x1177aa:0x0a3d63).lerp(new THREE.Color(0xff9e6b),dusk*0.28);
+  rainPts.visible=(S.weather==='Rain Squall'||S.weather==='Storm');
+}
+let saveT=0,hudT=0;
+function step(dt){
+  S.time+=dt;
+  S.hour=(S.hour+dt/TUNING.dayLengthSec*24)%24;
+  S.tidePhase=(S.tidePhase+dt/TUNING.tidePeriodSec)%1;
+  const seaY=TUNING.seaBase+tideLevel();
+  sea.position.y=seaY;
+  S.weatherT-=dt;
+  if(S.weatherT<=0){S.weatherT=TUNING.weatherEverySec*(0.7+rand()*0.7);
+    S.weather=WEATHERS[Math.floor(rand()*WEATHERS.length)];
+    if(S.mode==='play')toast('🌦 Weather: '+S.weather);}
+  /* movement */
+  let ix=0,iz=0;
+  if(keys.KeyW||keys.ArrowUp)iz+=1;if(keys.KeyS||keys.ArrowDown)iz-=1;
+  if(keys.KeyA||keys.ArrowLeft)ix-=1;if(keys.KeyD||keys.ArrowRight)ix+=1;
+  ix+=joyVec.x;iz-=joyVec.y;
+  const mag=Math.hypot(ix,iz);
+  if(S.sailing){
+    const v=S.sailing;
+    v.heading+=(keys.KeyA||keys.ArrowLeft?1:0)*TUNING.sailTurn*dt-(keys.KeyD||keys.ArrowRight?1:0)*TUNING.sailTurn*dt;
+    v.heading-=joyVec.x*TUNING.sailTurn*dt;
+    const thrust=(iz>0?1:iz<0?-0.45:0.25)*TUNING.sailSpeed*v.def.speed;
+    S.speedNow+= (thrust-S.speedNow)*Math.min(1,dt*0.9);
+    const nx=S.px+Math.sin(v.heading)*S.speedNow*dt,nz=S.pz+Math.cos(v.heading)*S.speedNow*dt;
+    if(groundHeight(nx,nz)<seaY+0.4||Math.abs(S.speedNow)<2){S.px=nx;S.pz=nz;}
+    else{S.speedNow*=0.25;if(S.mode==='play')toast('🪨 Shallows! Steer for deeper water.');}
+    v.x=S.px;v.z=S.pz;v.g.position.set(S.px,seaY+0.15+Math.sin(S.time*1.7)*0.22,S.pz);
+    v.g.rotation.y=v.heading;v.g.rotation.z=Math.sin(S.time*1.3)*0.035;
+    S.heading=v.heading;S.py=seaY+2.6;
+    playerRig.g.position.set(S.px,S.py,S.pz);playerRig.g.rotation.y=v.heading;
+  }else{
+    const sprint=(keys.ShiftLeft||keys.ShiftRight)?TUNING.sprintMul:1;
+    if(mag>0.08&&S.mode==='play'){
+      const moveAng=S.camYaw+Math.atan2(ix,iz);
+      S.heading=moveAng;
+      const sp=TUNING.walkSpeed*sprint*Math.min(1,mag);
+      S.speedNow=sp;
+      const nx=S.px+Math.sin(moveAng)*sp*dt,nz=S.pz+Math.cos(moveAng)*sp*dt;
+      const gh=groundHeight(nx,nz);
+      if(gh>seaY-1.15){S.px=nx;S.pz=nz;}
+      else if(gh>seaY-2.6){S.px=nx;S.pz=nz;S.speedNow=sp*0.45;} /* wading */
+      S.walkPhase+=dt*sp*0.62;
+    }else S.speedNow*=Math.max(0,1-dt*8);
+    const groundY=Math.max(groundHeight(S.px,S.pz),seaY-1.15);
+    if(keys.Space&&S.py<=groundY+0.05&&S.mode==='play')S.vy=TUNING.jumpVel;
+    S.vy-=TUNING.gravity*dt;S.py+=S.vy*dt;
+    if(S.py<groundY){S.py=groundY;S.vy=0;}
+    const swing=Math.sin(S.walkPhase)*Math.min(1,S.speedNow/9)*0.75;
+    playerRig.legL.rotation.x=swing;playerRig.legR.rotation.x=-swing;
+    playerRig.armL.rotation.x=-swing*0.85;playerRig.armR.rotation.x=swing*0.85;
+    playerRig.g.position.set(S.px,S.py+Math.abs(Math.sin(S.walkPhase))*0.12*Math.min(1,S.speedNow/9),S.pz);
+    playerRig.g.rotation.y=S.heading;
+  }
+  const rr=Math.hypot(S.px,S.pz);
+  if(rr>TUNING.worldRadius+180){S.px*= (TUNING.worldRadius+180)/rr;S.pz*=(TUNING.worldRadius+180)/rr;}
+  /* NPC wander */
+  for(const npc of NPCS){
+    npc.wait-=dt;
+    const dHome=Math.hypot(npc.tx-npc.x,npc.tz-npc.z);
+    if(npc.wait<=0&&dHome<2){const a=rand()*Math.PI*2,d=ISLANDS[npc.island].r*(0.2+rand()*0.45);
+      npc.tx=ISLANDS[npc.island].x+Math.cos(a)*d;npc.tz=ISLANDS[npc.island].z+Math.sin(a)*d;npc.wait=3+rand()*6;}
+    if(dHome>=2){
+      const ang=Math.atan2(npc.tx-npc.x,npc.tz-npc.z),sp=3.4;
+      npc.x+=Math.sin(ang)*sp*dt;npc.z+=Math.cos(ang)*sp*dt;npc.phase+=dt*4.4;
+      npc.rig.g.rotation.y=ang;
+      const sw=Math.sin(npc.phase)*0.6;
+      npc.rig.legL.rotation.x=sw;npc.rig.legR.rotation.x=-sw;
+      npc.rig.armL.rotation.x=-sw*0.8;npc.rig.armR.rotation.x=sw*0.8;
+    }
+    npc.rig.g.position.set(npc.x,groundHeight(npc.x,npc.z)+Math.abs(Math.sin(npc.phase))*0.07,npc.z);
+    const q=QUESTS[S.quest%36];
+    npc.mark.visible=(npc.id===q.giver&&(S.questStage==='talk'||S.questStage==='return'));
+    npc.mark.position.y=4.9+Math.sin(S.time*3+npc.id)*0.22;
+  }
+  /* shells */
+  for(const sh of shells){
+    if(sh.taken)continue;
+    sh.m.rotation.y+=dt*2.2;sh.m.position.y+=Math.sin(S.time*2.6+sh.phase)*dt*0.35;
+    if(S.mode==='play'&&Math.hypot(sh.m.position.x-S.px,sh.m.position.z-S.pz)<3.4){
+      sh.taken=true;sh.m.visible=false;S.shells++;S.coins+=6;sfx('pickup');
+      const q=QUESTS[S.quest%36];
+      if(S.questStage==='go'&&q.kind==='collect'&&Math.hypot(ISLANDS[q.to].x-S.px,ISLANDS[q.to].z-S.pz)<ISLANDS[q.to].r*1.35){
+        S.questShells=(S.questShells||0)+1;
+        if(S.questShells>=3){S.questStage='return';toast('🐚 Three gathered! Return to '+NPCS[q.giver].name+'.');}
+      }
+      refreshHUD();saveGame();
+    }
+  }
+  /* quest arrival */
+  if(S.mode==='play'&&S.questStage==='go'){
+    const q=QUESTS[S.quest%36];
+    if(q.kind!=='collect'){
+      const lm=LANDMARKS[q.to*4+(q.id%4)];
+      if(Math.hypot(lm.x-S.px,lm.z-S.pz)<TUNING.questRange){
+        lightLandmark(lm);S.questStage='return';sfx('bell');
+        toast('🔔 Done at '+lm.name+'! Return to '+NPCS[q.giver].name+'.');refreshHUD();saveGame();
+      }
+    }
+  }
+  /* island discovery */
+  for(let i=0;i<12;i++){const isl=ISLANDS[i];
+    if(Math.hypot(isl.x-S.px,isl.z-S.pz)<isl.r&&!S.visited.has(i)){
+      S.visited.add(i);if(S.mode==='play'&&S.time>3)toast('🏝 Discovered '+isl.name+' · '+S.visited.size+'/12 islands');saveGame();
+    }}
+  /* ambient animation */
+  for(const p of animated.palms)p.top.rotation.z=Math.sin(S.time*1.1+p.phase)*0.045;
+  for(const f of animated.flags){
+    if(f.spin)f.obj.rotation.z+=dt*f.spin;
+    if(f.wave)f.obj.rotation.y=Math.sin(S.time*3.2+f.phase)*0.38;
+  }
+  for(const c of clouds){c.g.position.x+=dt*c.speed*(S.weather==='Storm'?3.2:1);
+    if(c.g.position.x>820)c.g.position.x=-820;}
+  if(rainPts.visible){rainPts.position.set(S.px,seaY,S.pz);
+    const pos=rainPts.geometry.attributes.position;
+    for(let i=0;i<pos.count;i+=3){let y=pos.getY(i)-dt*55;if(y<0)y=90;pos.setY(i,y);}
+    pos.needsUpdate=true;}
+  routeRing.rotation.z+=dt*1.4;
+  routeRing.scale.setScalar(1+Math.sin(S.time*3)*0.12);
+  /* prompt */
+  if(S.mode==='play'&&!S.dialog){
+    const {npc,dist}=nearestNPC(),nv=nearestVessel();
+    let txt='';
+    if(S.sailing)txt='⛵ '+S.sailing.def.name+' · <b>E</b> step ashore';
+    else if(dist<TUNING.interactRange)txt='<b>E</b> Talk to '+npc.name+' the '+npc.role;
+    else if(nv.dist<13)txt='<b>E</b> Board the '+nv.vessel.def.name;
+    const pr=$('prompt');pr.innerHTML=txt;pr.style.display=txt?'block':'none';
+  }else $('prompt').style.display='none';
+  hudT-=dt;if(hudT<=0){hudT=0.4;if(S.mode==='play')refreshHUD();
+    drawMap($('minimap').getContext('2d'),336,false);}
+  saveT-=dt;if(saveT<=0){saveT=12;if(S.mode==='play')saveGame();}
+  updateSky();
+}
+
+/* ---------------- camera, title, shots ---------------- */
+function updateCamera(dt){
+  if(S.mode==='title'){
+    const t=S.time*0.045+2.2;
+    camera.position.set(Math.sin(t)*150,52+Math.sin(S.time*0.11)*9,Math.cos(t)*150+40);
+    camera.lookAt(0,16,0);
+    return;
+  }
+  const dist=S.sailing?TUNING.camDist*1.5:TUNING.camDist;
+  const cx=S.px-Math.sin(S.camYaw)*Math.cos(S.camPitch)*dist;
+  const cz=S.pz-Math.cos(S.camYaw)*Math.cos(S.camPitch)*dist;
+  const cy=S.py+Math.sin(S.camPitch)*dist+4;
+  camera.position.lerp(new THREE.Vector3(cx,Math.max(cy,groundHeight(cx,cz)+3.2),cz),Math.min(1,dt*5.5));
+  camera.lookAt(S.px,S.py+4.4,S.pz);
+}
+function startPlay(continueSave){
+  if(continueSave)loadGame();
+  else{S.px=14;S.pz=34;S.quest=0;S.questStage='talk';S.shells=0;S.coins=0;S.xp=0;S.level=1;S.lit=new Set();S.visited=new Set([0]);}
+  S.py=groundHeight(S.px,S.pz);S.camYaw=2.6;S.mode='play';
+  $('title').style.display='none';
+  audio();if(AC.state==='suspended')AC.resume();
+  camera.position.set(S.px-Math.sin(S.camYaw)*30,S.py+16,S.pz-Math.cos(S.camYaw)*30);
+  refreshHUD();drawMap($('minimap').getContext('2d'),336,false);
+  toast('🧭 Talk to '+NPCS[QUESTS[S.quest%36].giver].name+' — follow the gold beam!');
+}
+$('playBtn').addEventListener('click',()=>startPlay(false));
+$('continueBtn').addEventListener('click',()=>startPlay(true));
+$('howBtn').addEventListener('click',()=>{
+  $('panelCard').innerHTML=`<h2>HOW TO PLAY — NUSANTARA DRIFT</h2>
+  <p>You are the tide courier of a living archipelago: <b>12 islands, 48 landmarks, 36 quests, 24 harbors, 6 vessels</b>, one sea that redraws the map every dawn.</p>
+  <p><b>The twist:</b> the tide rises and falls all day. At <b>low tide</b>, golden sandbar roads rise between islands and you can walk them. At <b>high tide</b> they drown — board a vessel at a harbor and sail over. The map (M) shows which roads are true right now.</p>
+  <p><b>Controls:</b> WASD / joystick move · drag to look · SHIFT sprint · SPACE jump · E talk, board, step ashore · M map · Q quest log.</p>
+  <p><b>Quests:</b> 24 islanders give 36 chained quests — deliver parcels, light landmark beacons, gather tide shells and pearls. Follow the gold beam. Light all 48 landmarks, collect 120 shells, discover all 12 islands.</p>
+  <p>Day turns to night, weather rolls in, and your progress autosaves. Press anywhere to close.</p>`;
+  $('panel').style.display='flex';
+});
+const gfxBtn=$('gfxBtn');
+function paintGfx(){gfxBtn.textContent='GRAPHICS: '+quality;}
+paintGfx();
+gfxBtn.addEventListener('click',()=>{
+  quality=quality==='HD'?'BALANCED':quality==='BALANCED'?'ECO':'HD';
+  localStorage.setItem('nd-gfx',quality);paintGfx();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='HD'?2:quality==='BALANCED'?1.5:1));
+  renderer.shadowMap.enabled=quality!=='ECO';sun.castShadow=quality!=='ECO';
+  scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});
+  toast('Graphics: '+quality);
+});
+/* deterministic screenshot staging: ?shot=1..4 (real renders of this code) */
+function stageShot(n){
+  S.mode='play';$('title').style.display=n===1?'flex':'none';
+  if(n===1){S.hour=17.35;S.tidePhase=0.72;S.weather='Golden Breeze';S.px=16;S.pz=38;S.py=groundHeight(16,38);
+    S.time=48;camera.position.set(-118,44,148);camera.lookAt(6,18,-6);}
+  if(n===2){S.hour=9.4;S.tidePhase=0.75;S.weather='Clear';S.quest=1;S.questStage='go';
+    S.px=150;S.pz=-118;S.sailing=vesselObjs[5];vesselObjs[5].x=S.px;vesselObjs[5].z=S.pz;vesselObjs[5].heading=2.25;
+    S.camYaw=2.25;S.camPitch=0.34;S.py=2.6;camera.position.set(S.px-Math.sin(2.25)*44,20,S.pz-Math.cos(2.25)*44);camera.lookAt(S.px+30,4,S.pz-38);}
+  if(n===3){S.hour=12.1;S.tidePhase=0.25;S.weather='Clear';S.quest=4;S.questStage='go';S.sailing=null;
+    S.px=-52;S.pz=118;S.py=groundHeight(S.px,S.pz);S.camYaw=3.55;S.camPitch=0.5;
+    camera.position.set(S.px-Math.sin(3.55)*34,S.py+22,S.pz-Math.cos(3.55)*34);camera.lookAt(-190,4,150);}
+  if(n===4){S.hour=19.6;S.tidePhase=0.55;S.weather='Clear';S.quest=8;S.questStage='go';S.sailing=null;
+    S.px=330;S.pz=-196;S.py=groundHeight(S.px,S.pz);S.camYaw=3.14;S.camPitch=0.4;
+    camera.position.set(S.px+8,S.py+19,S.pz+42);camera.lookAt(330,14,-260);
+    $('bigmap').style.display='flex';drawMap($('bigmapCanvas').getContext('2d'),880,true);}
+  playerRig.g.position.set(S.px,S.py,S.pz);
+  refreshHUD();drawMap($('minimap').getContext('2d'),336,false);
+  for(let i=0;i<90;i++)step(1/30);
+  if(n===1){camera.position.set(-118,44,148);camera.lookAt(6,18,-6);}
+  if(n===2){camera.position.set(S.px-Math.sin(2.25)*44,20,S.pz-Math.cos(2.25)*44);camera.lookAt(S.px+30,4,S.pz-38);}
+  if(n===3){camera.position.set(S.px-Math.sin(3.55)*34,S.py+22,S.pz-Math.cos(3.55)*34);camera.lookAt(-190,4,150);}
+  if(n===4){camera.position.set(S.px+8,S.py+19,S.pz+42);camera.lookAt(330,14,-260);drawMap($('bigmapCanvas').getContext('2d'),880,true);}
+}
+let last=performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(SHOT){renderer.render(scene,camera);return;}
+  step(dt);updateCamera(dt);
+  renderer.render(scene,camera);
+}
+if(SHOT)stageShot(SHOT);
+else{S.py=groundHeight(S.px,S.pz);refreshHUD();}
+requestAnimationFrame(frame);
+/* headless self-test hook */
+window.__ND={S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,shells,groundHeight,startPlay,interact,step};
