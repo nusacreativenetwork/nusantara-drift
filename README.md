@@ -1,4 +1,4 @@
-# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 240 landmarks, 72 quests, 120 treasures, 144 shrines, 48 wrecks, 240 shells, 10 vessels, 1 living sea
+# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 shrines, 10 vessels, 1 living sea
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/nusacreativenetwork/nusantara-drift/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
@@ -11,12 +11,18 @@ walk them under their lantern posts; at **high tide** they drown, and only a
 hull will do. A banner announces every turn — **LOW TIDE — ROAD OPEN** /
 **HIGH TIDE — SAIL** — and the map, the quest routes and your plan all have
 to read the tide. Every number below is really in the game, and every named
-place can be visited, lit, opened, prayed at or looted.
+place can be visited, lit, opened, prayed at or looted. Every island has a
+**port town** — coloured two-storey buildings with awnings and lit windows
+around a plaza, a bell tower, festival banner strings, lantern poles,
+**72 townfolk** wandering the lanes, **24 kites** over the roofs and
+**60 chickens** pecking the square. Discover all 12 towns, and press **F**
+at any shore to fish for **24 species**.
 
 ## The numbers, up front
 
 | Content | Count | What it is |
 |---|---:|---|
+| Port towns | **12** | Kota Emas, Api, Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each a plaza with bell tower, 14 coloured buildings, market awnings, festival banners, lantern poles, wandering townfolk, kites and chickens; discover each for coin and XP |
 | Named islands | **12** | Pulau Emas (golden obelisk), Api (live volcano), Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each with its own biome palette, village, market stalls and biome props (bamboo groves, cacti, star crystals, coral, pines, spice sacks, lava cracks) |
 | Landmarks | **240** | 20 per island, every one uniquely named: 60 grand landmarks (lighthouses, temple gates, dragon statues, giant banyans, stone circles, windmills, waterfalls, coral arches, sky bridges, observatories, hot springs, volcano shrines) plus 180 named tide landmarks ringing every shore. Light one and its gold beam turns green |
 | Quests | **72** | Chained deliveries, beacon-lightings, shell/pearl gathering and bell-ringing for **24 named islanders** (harbor keepers, spice traders, tide readers, pearl divers…), always against the turning tide |
@@ -28,7 +34,9 @@ place can be visited, lit, opened, prayed at or looted.
 | Vessels | **10** | Perahu Layar, Jukung Cepat, Pinisi Kecil, Katamaran, Kapal Rempah, Sandeq Balap, Perahu Emas, Jung Jawa, Lancang Kuning and the fastest, the dragon-prowed red-sailed Naga Laut — each with wake, roll and pitch |
 | Sandbar roads | **12** | Named tide roads that exist only at low tide; sail over them at high tide. The map shows which roads are true right now |
 | Regatta gates | **24** | Gold rings on the sailing lanes, two per lane; sail through for coin, clear all 24 for the champion bonus |
-| Wildlife | **24 dolphins, 48 seabirds** | Dolphins leap in pods at the harbor mouths; birds circle every island |
+| Wildlife | **24 dolphins, 48 seabirds, 60 chickens** | Dolphins leap in pods at the harbor mouths; birds circle every island; chickens peck every town plaza |
+| Townfolk & kites | **72 townfolk, 24 kites** | Six residents wander every port town under festival banners; two kites fly over every town |
+| Fish | **24 species** | Press F at a shore or aboard a vessel; the catch depends on island and tide — Ikan Naga Laut is the rarest |
 | Weathers | **5** | Clear, golden breeze, rain squall, sea mist, storm — with real rain, fog and a day–night cycle with dawn/dusk grading, sun disc and stars |
 
 Plus: coins, XP and levels, island discovery (12/12), a live minimap, a
@@ -47,7 +55,7 @@ pooled vessel wake.
 - **Look**: drag mouse / finger; camera auto-aligns behind your run
 - **Interact**: E / ACT button — talk, board a vessel, step ashore, light a landmark
 - **Sail**: W/S thrust, A/D or joystick steer; speed FOV kick, wake, shallows warning
-- **Map** M · **Quest log** Q · graphics HD / Balanced / Eco on the title screen
+- **Fish** F at the shore or aboard · **Map** M · **Quest log** Q · graphics HD / Balanced / Eco on the title screen
 
 ## Run it
 
@@ -60,7 +68,7 @@ Three.js is bundled under `game/lib/`, the whole game is `game/src/game.js`.
 
 ## Architecture
 
-`DATA` (12 islands, 240 landmarks, 24 harbors, 24 NPCs, 72 quests,
+`DATA` (12 islands, 12 port towns, 240 landmarks, 24 harbors, 24 NPCs, 72 townfolk, 72 quests,
 10 vessels, 12 sandbars, 120 treasures, 144 shrines, 48 wrecks, 24 regatta
 gates, 240 shells) → `WORLD BUILD` (heightfield terrain with vertex
 colours, villages, market stalls, biome props, foam rings, landmark /
