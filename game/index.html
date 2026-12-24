@@ -44,11 +44,27 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 #panel .cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px}
 #bigmap{position:fixed;inset:0;z-index:11;display:none;align-items:center;justify-content:center;background:rgba(3,12,26,.72)}
 #bigmap canvas{width:min(92vmin,880px);height:min(92vmin,880px);border-radius:20px;border:1px solid rgba(140,230,255,.5)}
-#joy{left:22px;bottom:26px;width:124px;height:124px;border-radius:50%;display:none}
-#joyKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(255,209,102,.85);transform:translate(-50%,-50%)}
-.touchBtn{right:22px;width:66px;height:66px;border-radius:50%;display:none;align-items:center;justify-content:center;font-weight:900;font-size:13px}
-#btnAct{bottom:112px}#btnJump{bottom:32px;right:104px}
-@media (pointer:coarse){#joy{display:block}.touchBtn{display:flex}#minimapWrap{width:118px;height:118px;bottom:210px}#topbar{max-width:56vw}}
+#joy{left:20px;bottom:24px;width:148px;height:148px;border-radius:50%;display:none;touch-action:none;border:2px solid rgba(255,209,102,.55)}
+#joy.active{border-color:#ffd166;box-shadow:0 0 0 4px rgba(255,209,102,.25),0 10px 28px rgba(0,0,0,.42)}
+#joy .dir{position:absolute;font-size:15px;font-weight:900;color:rgba(255,209,102,.9);text-shadow:0 2px 6px #000;pointer-events:none}
+#joy .dir.u{left:50%;top:7px;transform:translateX(-50%)}
+#joy .dir.d{left:50%;bottom:7px;transform:translateX(-50%)}
+#joy .dir.l{left:9px;top:50%;transform:translateY(-50%)}
+#joy .dir.r{right:9px;top:50%;transform:translateY(-50%)}
+#joyArrow{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .15s;pointer-events:none;
+  border-left:11px solid transparent;border-right:11px solid transparent;border-bottom:20px solid #ffd166;
+  filter:drop-shadow(0 2px 5px rgba(0,0,0,.7))}
+#joyKnob{position:absolute;left:50%;top:50%;width:60px;height:60px;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#ffb703 62%,#fb8500);border:2px solid rgba(255,255,255,.75);
+  box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.touchBtn{right:20px;width:78px;height:78px;border-radius:50%;display:none;align-items:center;justify-content:center;font-weight:900;font-size:15px;touch-action:none}
+#btnAct{bottom:118px;border:2px solid rgba(255,209,102,.8);color:#ffd166}
+#btnJump{bottom:28px;right:112px;width:66px;height:66px}
+@media (pointer:coarse){#joy{display:block}.touchBtn{display:flex}
+  #minimapWrap{width:104px;height:104px;bottom:216px;right:14px}
+  #topbar{max-width:52vw;padding:7px 10px}#quest{font-size:11.5px}
+  #stats{font-size:11.5px;padding:7px 9px}#compass{display:none}
+  #toast{bottom:190px;font-size:13px}#prompt{bottom:224px;font-size:12px}}
 </style></head><body>
 <div id="gl"></div><div id="grade"></div>
 <div class="hud glass" id="topbar"><div class="name">NUSANTARA <span>DRIFT</span></div><div id="quest"></div></div>
@@ -58,7 +74,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07182b;font-family:"S
 <div class="hud glass" id="prompt"></div>
 <div class="hud glass" id="toast"></div>
 <div class="hud glass" id="dialog"><div class="who"></div><div class="what"></div><div class="hint">Press <b>E</b> / tap ACT to continue</div></div>
-<div class="hud glass" id="joy"><div id="joyKnob"></div></div>
+<div class="hud glass" id="joy"><span class="dir u">▲</span><span class="dir d">▼</span><span class="dir l">◀</span><span class="dir r">▶</span><div id="joyArrow"></div><div id="joyKnob"></div></div>
 <div class="hud glass touchBtn" id="btnAct">ACT</div>
 <div class="hud glass touchBtn" id="btnJump">JUMP</div>
 <div id="title">
