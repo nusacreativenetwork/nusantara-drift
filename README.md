@@ -1,4 +1,4 @@
-# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 shrines, 10 vessels, 1 living sea
+# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival stalls, 24 balloons, 1 sea serpent
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/nusacreativenetwork/nusantara-drift/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
@@ -15,7 +15,11 @@ place can be visited, lit, opened, prayed at or looted. Every island has a
 **port town** — coloured two-storey buildings with awnings and lit windows
 around a plaza, a bell tower, festival banner strings, lantern poles,
 **72 townfolk** wandering the lanes, **24 kites** over the roofs and
-**60 chickens** pecking the square. Discover all 12 towns, and press **F**
+**60 chickens** pecking the square. Every plaza is ringed by **144 festival
+night-market stalls** under striped canopies and lanterns, **24 hot-air
+balloons** drift over the rooftops, Pulau Api's volcano smokes for real, and
+**Naga Purba**, the ancient sea serpent, breaches beside the sailing lanes —
+sail close to sight it for coin. Discover all 12 towns, and press **F**
 at any shore to fish for **24 species**.
 
 ## The numbers, up front
@@ -36,6 +40,9 @@ at any shore to fish for **24 species**.
 | Regatta gates | **24** | Gold rings on the sailing lanes, two per lane; sail through for coin, clear all 24 for the champion bonus |
 | Wildlife | **24 dolphins, 48 seabirds, 60 chickens** | Dolphins leap in pods at the harbor mouths; birds circle every island; chickens peck every town plaza |
 | Townfolk & kites | **72 townfolk, 24 kites** | Six residents wander every port town under festival banners; two kites fly over every town |
+| Festival stalls | **144** | Twelve night-market stalls ring every plaza: striped canopy, counter, glowing lanterns |
+| Hot-air balloons | **24** | Two balloons drift over every port town, bobbing on the breeze |
+| Sea serpent | **1 — Naga Purba** | The ancient serpent breaches in a slow circle around the central sea; sail within sight of it once for +150 coins (saved) |
 | Fish | **24 species** | Press F at a shore or aboard a vessel; the catch depends on island and tide — Ikan Naga Laut is the rarest |
 | Weathers | **5** | Clear, golden breeze, rain squall, sea mist, storm — with real rain, fog and a day–night cycle with dawn/dusk grading, sun disc and stars |
 

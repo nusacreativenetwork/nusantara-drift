@@ -1,12 +1,13 @@
 // NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands,
-// 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 shrines,
-// 48 wrecks, 24 gates, 240 shells, 10 vessels, 1 living sea
+// 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival
+// stalls, 24 balloons, 1 sea serpent
 // ----------------------------------------------------------------------------
 // Entry program for the make.fun open world bounty. Copies the static game
 // (game/index.html + game/src/game.js + bundled Three.js, a dependency-free
 // 3D archipelago: walk 12 named islands and their 12 port towns (72
-// townfolk, festival banners, kites, chickens), sail 10 vessels between
-// 24 harbors, fish for 24 species,
+// townfolk, 144 festival stalls, 24 hot-air balloons, kites, chickens),
+// sail 10 vessels between 24 harbors, sight Naga Purba the sea serpent,
+// fish for 24 species,
 // light 240 landmark beacons, run 72 chained quests for 24 islanders, open
 // 120 treasures, pray at 144 tide shrines, loot 48 wrecks, sail 24 regatta
 // gates, collect 240 tide shells — while a real tide clock raises and
