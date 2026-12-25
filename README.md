@@ -1,4 +1,4 @@
-# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival stalls, 24 balloons, 1 sea serpent
+# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 colossi, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival stalls, 24 balloons, 1 sea serpent
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/nusacreativenetwork/nusantara-drift/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
@@ -19,13 +19,20 @@ around a plaza, a bell tower, festival banner strings, lantern poles,
 night-market stalls** under striped canopies and lanterns, **24 hot-air
 balloons** drift over the rooftops, Pulau Api's volcano smokes for real, and
 **Naga Purba**, the ancient sea serpent, breaches beside the sailing lanes —
-sail close to sight it for coin. Discover all 12 towns, and press **F**
-at any shore to fish for **24 species**.
+sail close to sight it for coin. Towering over every island stands a named
+**colossus** — Aurelion the Gilded Garuda over Kota Emas, Karuna the Coral
+Turtle over Kota Karang, Bintara the Star Owl, Ombara the Wave Whale and
+eight more distinct guardians, each visible from the sea. Walk up and press
+**E** to awaken one: its eyes light, a green-gold beam rises, and the map
+diamond turns green. Wake all 12 for the champion bonus. A market caravan
+crosses Sandbar Road 1 under festival banner spans at low tide. Discover
+all 12 towns, and press **F** at any shore to fish for **24 species**.
 
 ## The numbers, up front
 
 | Content | Count | What it is |
 |---|---:|---|
+| Colossi | **12** | One named guardian per island, each a distinct silhouette: Aurelion the Gilded Garuda, Bara the Volcano Keeper, Karuna the Coral Turtle, Kabutara the Mist Stag, Rempana the Spice Elephant, Danura the Lake Naga, Pasirana the Dune Sphinx, Bambara the Bamboo Panda, Batara the Stone Rhino, Bintara the Star Owl, Ombara the Wave Whale, Senjara the Dusk Lighthouse Keeper. Press E at its pedestal to awaken it (+250 coins, lit beam, saved); all 12 = +1000 champion bonus |
 | Port towns | **12** | Kota Emas, Api, Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each a plaza with bell tower, 14 coloured buildings, market awnings, festival banners, lantern poles, wandering townfolk, kites and chickens; discover each for coin and XP |
 | Named islands | **12** | Pulau Emas (golden obelisk), Api (live volcano), Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each with its own biome palette, village, market stalls and biome props (bamboo groves, cacti, star crystals, coral, pines, spice sacks, lava cracks) |
 | Landmarks | **240** | 20 per island, every one uniquely named: 60 grand landmarks (lighthouses, temple gates, dragon statues, giant banyans, stone circles, windmills, waterfalls, coral arches, sky bridges, observatories, hot springs, volcano shrines) plus 180 named tide landmarks ringing every shore. Light one and its gold beam turns green |
@@ -47,8 +54,9 @@ at any shore to fish for **24 species**.
 | Weathers | **5** | Clear, golden breeze, rain squall, sea mist, storm — with real rain, fog and a day–night cycle with dawn/dusk grading, sun disc and stars |
 
 Plus: coins, XP and levels, island discovery (12/12), a live minimap, a
-dense labelled big map (M) plotting all 240 landmarks, 120 treasures, 144
-shrines, 48 wrecks, 24 gates and the tide routes, compass, quest tracker
+dense labelled big map (M) plotting all 12 colossi, 240 landmarks, 120
+treasures, 144 shrines, 48 wrecks, 24 gates and the tide routes (island
+labels offset by hand so none overlap), compass, quest tracker
 with gold route beam, quest log with full collection counts (Q),
 step-by-step guide chip, autosave + Continue (saves from earlier versions
 load unchanged), procedural gamelan music and sound effects, foam-ring
@@ -60,7 +68,7 @@ pooled vessel wake.
 - **Walk**: WASD / arrows / touch joystick (screen-relative: push up to run
   away from the camera, left/right match the screen), SHIFT sprint, SPACE jump
 - **Look**: drag mouse / finger; camera auto-aligns behind your run
-- **Interact**: E / ACT button — talk, board a vessel, step ashore, light a landmark
+- **Interact**: E / ACT button — talk, board a vessel, step ashore, light a landmark, awaken a colossus
 - **Sail**: W/S thrust, A/D or joystick steer; speed FOV kick, wake, shallows warning
 - **Fish** F at the shore or aboard · **Map** M · **Quest log** Q · graphics HD / Balanced / Eco on the title screen
 
@@ -75,7 +83,7 @@ Three.js is bundled under `game/lib/`, the whole game is `game/src/game.js`.
 
 ## Architecture
 
-`DATA` (12 islands, 12 port towns, 240 landmarks, 24 harbors, 24 NPCs, 72 townfolk, 72 quests,
+`DATA` (12 islands, 12 colossi, 12 port towns, 240 landmarks, 24 harbors, 24 NPCs, 72 townfolk, 72 quests,
 10 vessels, 12 sandbars, 120 treasures, 144 shrines, 48 wrecks, 24 regatta
 gates, 240 shells) → `WORLD BUILD` (heightfield terrain with vertex
 colours, villages, market stalls, biome props, foam rings, landmark /
@@ -89,9 +97,11 @@ a single source.
 Performance on a phone is engineered, not hoped for: the 180 tide
 landmarks, 120 chests, 144 shrines, 48 wrecks, 24 gates, 240 shells and
 all flora are GPU-instanced (a handful of draw calls for hundreds of
-objects, per-instance colour for lit/opened/prayed/cleared state), pulse
-animations update only instances near the player, and particles and wake
-are pooled with zero per-frame allocation.
+objects, per-instance colour for lit/opened/prayed/cleared state), blob
+contact shadows under people, stalls, trees, colossi and vessels are two
+instanced disc sets, townfolk arms and balloon rigging are instanced,
+pulse animations update only instances near the player, and particles and
+wake are pooled with zero per-frame allocation.
 
 ---
 
