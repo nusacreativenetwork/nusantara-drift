@@ -6,7 +6,13 @@
    12 islands · 12 port towns · 240 landmarks · 72 quests · 120 treasures ·
    144 shrines · 48 wrecks · 24 gates · 240 shells · 10 vessels · 12 roads ·
    24 hot-air balloons · 144 festival stalls · 1 ancient sea serpent ·
-   12 colossi (one named guardian per island, awaken each for coin).
+   12 colossi (one named guardian per island, awaken each for coin) ·
+   12 sky isles · 12 ferris wheels · 36 sky lanterns · festival fireworks.
+   v7: the sky itself fills — 12 floating sky isles with waterfalls,
+   trees and glowing crystals bob over the islands, 12 turning ferris
+   wheels with upright colour cabins stand beside the port towns,
+   fireworks burst over the nearest town and 36 sky lanterns rise.
+   Private rng stream: every v6 layout and save position is untouched.
    v6 (Bos: "push terus!", prepared blind while v5 judges): v5 shots still
    read cluttered/floating at thumbnail — balloon cropped like a lollipop,
    dark pillars dominating, empty sand foreground, map labels overlapping,
@@ -1030,6 +1036,342 @@ const volcanoSmoke=[];
   }
 })();
 
+/* ---- v7 frame-fillers: sky isles, ferris wheels, fireworks, lanterns ----
+   12 floating sky isles (one above every island: grassy top, rock cone
+   underside, trees, glowing crystals, a waterfall falling to the ground
+   or sea, slow bob), 12 festival ferris wheels (one beside every port
+   town: turning rim, 8 upright colour cabins, rim bulbs, A-frame legs,
+   ticket booth, solid base), festival fireworks bursting over the
+   nearest port town every few seconds (pooled points, one draw call)
+   and 36 sky lanterns rising over the towns (one instanced mesh).
+   A private rng stream keeps every v6 layout/save position untouched. */
+const rng7=seededRand(20261226);
+const SKY_ISLES=[],FERRIS_WHEELS=[],SKY_LANTERNS=[];
+const FERRIS_R=10.5,FERRIS_CY=13.8;
+let ferrisCabins,ferrisCabinRoofs,ferrisBulbs,lanternMesh;
+(function buildSkyIslesAndFerris(){
+  const grassMats=ISLANDS.map(isl=>new THREE.MeshStandardMaterial({color:isl.grass,roughness:0.85}));
+  const rockMats=ISLANDS.map(isl=>new THREE.MeshStandardMaterial({color:isl.rock,roughness:0.95,flatShading:true}));
+  const fallMat=new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0.62,depthWrite:false,side:THREE.DoubleSide});
+  const fallCoreMat=new THREE.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:0.75,depthWrite:false,side:THREE.DoubleSide});
+  const mistMat=new THREE.MeshBasicMaterial({color:0xeafcff,transparent:true,opacity:0.4,depthWrite:false});
+  const crystalMats=COLOSSUS_DEFS.map(d=>new THREE.MeshStandardMaterial({color:d.accent,
+    emissive:d.accent,emissiveIntensity:0.85,roughness:0.25}));
+  const topGeo=new THREE.CylinderGeometry(1,0.82,0.2,18);
+  const underGeo=new THREE.ConeGeometry(0.88,1,14);
+  const shardGeo=new THREE.ConeGeometry(1,2.6,7);
+  const trunkGeo=new THREE.CylinderGeometry(0.22,0.34,3.4,7);
+  const canopyGeo=new THREE.SphereGeometry(2.1,12,9);
+  const pineGeo=new THREE.ConeGeometry(1.7,4.6,9);
+  const crystalGeo=new THREE.OctahedronGeometry(1,0);
+  const orbGeo=new THREE.SphereGeometry(0.42,10,8);
+  ISLANDS.forEach((isl,i)=>{
+    const town=TOWNS[i];
+    const a=HARBORS[i*2].ang; /* town-side radial angle */
+    const ox=Math.cos(a),oz=Math.sin(a);      /* outward, toward the town */
+    const px=Math.sin(a),pz=-Math.cos(a);     /* sideways (ferris side) */
+    /* sky isle: offset sideways + a touch inland from the island centre,
+       high enough to read as floating, low enough to stay in frame */
+    const sx=isl.x+px*30-ox*8,sz=isl.z+pz*30-oz*8;
+    const baseY=41+(i%3)*3,topR=15+(i%4)*1.4;
+    const g=new THREE.Group();g.position.set(sx,baseY,sz);scene.add(g);
+    const top=new THREE.Mesh(topGeo,grassMats[i]);
+    top.scale.set(topR,15,topR);top.position.y=0;g.add(top);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(topR*0.99,0.55,8,36),MAT.gold);
+    rim.rotation.x=Math.PI/2;rim.position.y=1.35;g.add(rim);
+    const under=new THREE.Mesh(underGeo,rockMats[i]);
+    under.scale.set(topR,15,topR);under.rotation.x=Math.PI;under.position.y=-8.6;g.add(under);
+    const tip=new THREE.Mesh(crystalGeo,crystalMats[i]);
+    tip.scale.set(1.5,3.4,1.5);tip.position.y=-17.5;g.add(tip);
+    for(let k=0;k<4;k++){ /* small floating rock shards around the cone */
+      const sa=k/4*Math.PI*2+i*0.8,shard=new THREE.Mesh(shardGeo,rockMats[i]);
+      shard.rotation.x=Math.PI;shard.rotation.z=(rng7()-0.5)*0.5;
+      shard.scale.setScalar(1.1+rng7()*1.3);
+      shard.position.set(Math.cos(sa)*(topR+3.5),-4-rng7()*6,Math.sin(sa)*(topR+3.5));
+      g.add(shard);
+    }
+    for(let k=0;k<6;k++){ /* trees on top */
+      const ta=rng7()*Math.PI*2,td=topR*(0.25+rng7()*0.55);
+      const tx=Math.cos(ta)*td,tz=Math.sin(ta)*td,s=0.85+rng7()*0.75;
+      const trunk=new THREE.Mesh(trunkGeo,MAT.trunk);
+      trunk.position.set(tx,1.5+1.6*s,tz);trunk.scale.setScalar(s);g.add(trunk);
+      const canopy=new THREE.Mesh(k%2?pineGeo:canopyGeo,k%2?MAT.leaf:MAT.leaf2);
+      canopy.position.set(tx,1.5+(k%2?5.6:5.0)*s,tz);
+      canopy.scale.set(s,s*(k%2?1:0.8),s);g.add(canopy);
+    }
+    for(let k=0;k<5;k++){ /* glowing crystals */
+      const ca=k/5*Math.PI*2+i,cd=topR*(0.45+rng7()*0.4);
+      const cr=new THREE.Mesh(crystalGeo,crystalMats[i]);
+      const cs=0.8+rng7()*1.15;
+      cr.scale.set(cs,cs*2.1,cs);
+      cr.position.set(Math.cos(ca)*cd,1.5+cs*1.5,Math.sin(ca)*cd);
+      cr.rotation.z=(rng7()-0.5)*0.45;g.add(cr);
+    }
+    /* a little gold-roofed sky shrine at the centre */
+    const shrineBase=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.8,1.4,10),MAT.stone);
+    shrineBase.position.y=2.2;g.add(shrineBase);
+    const shrineRoof=new THREE.Mesh(new THREE.ConeGeometry(3.1,2.4,4),MAT.roof);
+    shrineRoof.position.y=5.4;shrineRoof.rotation.y=Math.PI/4;g.add(shrineRoof);
+    const shrineOrb=new THREE.Mesh(orbGeo,MAT.lamp);
+    shrineOrb.scale.setScalar(2.1);shrineOrb.position.y=3.9;g.add(shrineOrb);
+    for(let k=0;k<8;k++){ /* lantern orbs ringing the rim */
+      const oa=k/8*Math.PI*2+0.39;
+      const orb=new THREE.Mesh(orbGeo,MAT.lamp);
+      orb.position.set(Math.cos(oa)*topR*0.96,2.5,Math.sin(oa)*topR*0.96);g.add(orb);
+    }
+    /* waterfall off the town-facing rim, falling past the ground/sea so
+       the bob never lifts its foot; mist where it lands */
+    const fAng=Math.atan2(town.x-sx,town.z-sz);
+    const fx=sx+Math.sin(fAng)*topR*0.94,fz=sz+Math.cos(fAng)*topR*0.94;
+    const fallH=baseY+4;
+    const fall=new THREE.Mesh(new THREE.BoxGeometry(4.8,fallH,0.55),fallMat);
+    fall.position.set(Math.sin(fAng)*topR*0.94,1.2-fallH/2,Math.cos(fAng)*topR*0.94);
+    fall.rotation.y=fAng;fall.renderOrder=3;g.add(fall);
+    const fallCore=new THREE.Mesh(new THREE.BoxGeometry(2.1,fallH,0.7),fallCoreMat);
+    fallCore.position.copy(fall.position);fallCore.rotation.y=fAng;
+    fallCore.renderOrder=4;g.add(fallCore);
+    const groundY=Math.max(groundHeight(fx,fz),0);
+    for(let k=0;k<4;k++){
+      const mist=new THREE.Mesh(new THREE.SphereGeometry(1.7+k*0.55,10,8),mistMat);
+      mist.scale.y=0.45;
+      mist.position.set(fx+(rng7()-0.5)*3.4,groundY+0.7+k*0.35,fz+(rng7()-0.5)*3.4);
+      mist.renderOrder=3;scene.add(mist);
+    }
+    g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+    SKY_ISLES.push({id:i,island:i,name:'Pulau Langit '+isl.name.replace('Pulau ',''),
+      x:sx,z:sz,y:baseY,topR,phase:i*1.37,g,fallX:fx,fallZ:fz});
+
+    /* ferris wheel beside the port town, on the sideways shore so it
+       reads from the plaza and from the sea; scanned for real ground
+       clear of houses, palms, landmarks and the colossus */
+    let best=null,bestScore=1e9;
+    for(let ao=-0.65;ao<=0.65;ao+=0.05)for(let dist=33;dist<=44;dist+=1.5){
+      const ca=Math.atan2(px,pz)+ao;
+      const x=town.x+Math.sin(ca)*dist,z=town.z+Math.cos(ca)*dist;
+      const y=groundHeight(x,z);
+      if(y<1.5)continue;
+      if(Math.hypot(x-COLOSSI[i].x,z-COLOSSI[i].z)<27)continue;
+      let clear=true;
+      for(const hs of houseSpots)if(Math.hypot(x-hs.x,z-hs.z)<11){clear=false;break;}
+      if(clear)for(const pm of palmSpots)if(Math.hypot(x-pm.x,z-pm.z)<7){clear=false;break;}
+      if(clear)for(const lm of LANDMARKS)if(Math.hypot(x-lm.x,z-lm.z)<9.5){clear=false;break;}
+      if(clear)for(const hb of HARBORS)if(Math.hypot(x-hb.x,z-hb.z)<19){clear=false;break;}
+      if(!clear)continue;
+      const score=Math.abs(y-4)*1.6+Math.abs(ao)*14+Math.abs(dist-36.5)*0.5;
+      if(score<bestScore){bestScore=score;best={x,z,y};}
+    }
+    if(!best){const x=town.x+px*36,z=town.z+pz*36;
+      best={x,z,y:Math.max(groundHeight(x,z),1.3)};}
+    const heading=Math.atan2(town.x-best.x,town.z-best.z);
+    const lift=Math.max(0,2.5-best.y); /* platform stays dry at high tide */
+    const fg=new THREE.Group();fg.position.set(best.x,best.y+lift,best.z);
+    fg.rotation.y=heading;scene.add(fg);
+    const platform=box(14.5,1.1,9.5,MAT.wood,0,0.55,0,fg);
+    platform.receiveShadow=true;
+    box(15.3,0.45,10.3,MAT.woodDark,0,0.12,0,fg);
+    for(const px2 of[-6.4,6.4])for(const pz2 of[-3.9,3.9])
+      cyl(0.34,0.42,lift+1.6,MAT.woodDark,px2,(0.4-lift)/2,pz2,fg,7);
+    /* A-frame legs up to the axle, both sides of the wheel */
+    const legMat=new THREE.MeshStandardMaterial({color:AWNING[i%6],roughness:0.55,metalness:0.25});
+    for(const sz of[-2.3,2.3])for(const sx2 of[-1,1]){
+      const from=new THREE.Vector3(sx2*6.2,1.0,sz),to=new THREE.Vector3(0,FERRIS_CY,sz);
+      const len=from.distanceTo(to);
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.55,len,9),legMat);
+      leg.position.copy(from).add(to).multiplyScalar(0.5);
+      leg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+        to.clone().sub(from).normalize());
+      fg.add(leg);
+      const brace=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,7.4,7),MAT.woodDark);
+      brace.position.set(sx2*3.4,4.6,sz);brace.rotation.z=sx2*0.98;fg.add(brace);
+    }
+    const axle=cyl(0.55,0.55,6.4,MAT.gold,0,FERRIS_CY,0,fg,10);
+    axle.rotation.x=Math.PI/2;
+    /* turning wheel: two rims + spokes + hub (cabins/bulbs instanced) */
+    const wheel=new THREE.Group();wheel.position.set(0,FERRIS_CY,0);fg.add(wheel);
+    const rimMat=new THREE.MeshStandardMaterial({color:0xfff3d6,roughness:0.4,metalness:0.35});
+    for(const rz of[-1.15,1.15]){
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(FERRIS_R,0.34,9,40),rimMat);
+      rim.position.z=rz;wheel.add(rim);
+    }
+    const spokeGeo=new THREE.CylinderGeometry(0.17,0.17,FERRIS_R*2,7);
+    for(let k=0;k<4;k++){
+      const spoke=new THREE.Mesh(spokeGeo,legMat);
+      spoke.rotation.z=k*Math.PI/4;wheel.add(spoke);
+    }
+    const hub=sph(1.35,MAT.gold,0,0,0,wheel);
+    const star=cone(1.5,3.2,MAT.red,0,FERRIS_CY+FERRIS_R+2.4,0,fg,5);
+    /* ticket booth + lantern posts at the platform edge */
+    box(3.0,2.7,2.6,MAT.wall,5.6,2.45,3.1,fg);
+    cone(2.6,1.7,new THREE.MeshStandardMaterial({color:AWNING[(i+2)%6],roughness:0.7}),
+      5.6,4.65,3.1,fg,4).rotation.y=Math.PI/4;
+    box(1.5,1.1,0.14,MAT.lamp,5.6,2.9,4.45,fg).castShadow=false;
+    for(const lx of[-6.6,6.6]){
+      cyl(0.14,0.18,4.4,MAT.woodDark,lx,3.2,4.2,fg,7);
+      sph(0.52,MAT.lamp,lx,5.65,4.2,fg).castShadow=false;
+    }
+    fg.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+    platform.receiveShadow=true;
+    FERRIS_WHEELS.push({id:i,island:i,name:'Bianglala '+town.name,
+      x:best.x,z:best.z,y:best.y+lift,heading,angle:i*0.83,
+      speed:(0.11+(i%3)*0.025)*(i%2?1:-1),g:fg,wheel});
+  });
+  /* cabins: 8 per wheel, upright, colour roofs — 2 instanced meshes */
+  ferrisCabins=new THREE.InstancedMesh(new THREE.BoxGeometry(2.5,2.1,2.3),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.6}),12*8);
+  ferrisCabinRoofs=new THREE.InstancedMesh(new THREE.ConeGeometry(2.15,1.25,4),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.65}),12*8);
+  ferrisBulbs=new THREE.InstancedMesh(new THREE.SphereGeometry(0.4,9,7),
+    new THREE.MeshBasicMaterial({color:0xffffff}),12*16);
+  ferrisCabins.frustumCulled=ferrisCabinRoofs.frustumCulled=ferrisBulbs.frustumCulled=false;
+  for(let i=0;i<12*8;i++){
+    ferrisCabins.setColorAt(i,instColor.setHex(AWNING[i%6]));
+    ferrisCabinRoofs.setColorAt(i,instColor.setHex(AWNING[(i+3)%6]));
+  }
+  for(let i=0;i<12*16;i++)
+    ferrisBulbs.setColorAt(i,instColor.setHex(i%2?0xffd166:AWNING[i%6]));
+  for(const m of [ferrisCabins,ferrisCabinRoofs,ferrisBulbs]){
+    if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    scene.add(m);
+  }
+  /* 36 sky lanterns: three rising over every port town */
+  lanternMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(0.95,12,9),
+    new THREE.MeshBasicMaterial({color:0xffffff}),36);
+  lanternMesh.frustumCulled=false;
+  const LANTERN_COLORS=[0xffb703,0xff8fa3,0xffd166,0xfb8500,0xffe9a8,0xff6b8a];
+  for(let i=0;i<36;i++){
+    const town=TOWNS[i%12];
+    SKY_LANTERNS.push({town:i%12,cx:town.x,cz:town.z,baseY:town.y,
+      ang:rng7()*Math.PI*2,rad:16+rng7()*26,phase:rng7(),
+      speed:0.014+rng7()*0.012,sway:rng7()*9,x:town.x,y:town.y+24,z:town.z});
+    lanternMesh.setColorAt(i,instColor.setHex(LANTERN_COLORS[i%6]));
+  }
+  if(lanternMesh.instanceColor)lanternMesh.instanceColor.needsUpdate=true;
+  scene.add(lanternMesh);
+})();
+/* festival fireworks: pooled additive points + rising shells over the
+   nearest port town. burstFirework(age) pre-ages a burst so screenshot
+   staging can freeze one mid-bloom; live play launches shells. */
+const FW_MAX=1100;
+const fwPos=new Float32Array(FW_MAX*3),fwCol=new Float32Array(FW_MAX*3),
+      fwVel=new Float32Array(FW_MAX*3),fwLife=new Float32Array(FW_MAX);
+for(let i=0;i<FW_MAX;i++)fwPos[i*3+1]=-999;
+const fwGeo=new THREE.BufferGeometry();
+fwGeo.setAttribute('position',new THREE.BufferAttribute(fwPos,3));
+fwGeo.setAttribute('color',new THREE.BufferAttribute(fwCol,3));
+const fwSprite=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=64;
+  const c=cv.getContext('2d');const gr=c.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.4,'rgba(255,255,255,0.85)');
+  gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(cv);})();
+const fwPoints=new THREE.Points(fwGeo,new THREE.PointsMaterial({size:2.1,map:fwSprite,
+  vertexColors:true,transparent:true,opacity:0.95,depthWrite:false,
+  blending:THREE.AdditiveBlending}));
+fwPoints.frustumCulled=false;fwPoints.renderOrder=6;scene.add(fwPoints);
+let fwCursor=0,fwTimer=1.2;
+const fwShells=[];
+const FW_COLORS=[0xffd166,0xe63946,0x2a9d8f,0x7b2cbf,0x35c4dd,0xfb8500,0xff8fa3];
+function burstFirework(x,y,z,hex,age){
+  const c=new THREE.Color(hex),white=new THREE.Color(0xffffff),a0=age||0;
+  for(let k=0;k<86;k++){
+    const i=fwCursor;fwCursor=(fwCursor+1)%FW_MAX;
+    const th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);
+    const sp=8.5+Math.random()*7.5;
+    const vx=Math.sin(ph)*Math.cos(th)*sp,vy=Math.cos(ph)*sp*0.82,vz=Math.sin(ph)*Math.sin(th)*sp;
+    fwVel[i*3]=vx;fwVel[i*3+1]=vy;fwVel[i*3+2]=vz;
+    fwPos[i*3]=x+vx*a0;
+    fwPos[i*3+1]=y+vy*a0-3.4*a0*a0;
+    fwPos[i*3+2]=z+vz*a0;
+    const mixC=c.clone().lerp(white,Math.random()*0.15);
+    fwCol[i*3]=mixC.r;fwCol[i*3+1]=mixC.g;fwCol[i*3+2]=mixC.b;
+    fwLife[i]=Math.max(0.25,1.5+Math.random()*0.7-a0);
+  }
+  fwGeo.attributes.position.needsUpdate=true;
+  fwGeo.attributes.color.needsUpdate=true;
+}
+function updateSkyFestival(dt){
+  /* sky isles bob slowly; ferris wheels turn, cabins stay upright */
+  for(const si of SKY_ISLES)
+    si.g.position.y=si.y+Math.sin(S.time*0.32+si.phase)*1.6;
+  for(let wi=0;wi<FERRIS_WHEELS.length;wi++){
+    const f=FERRIS_WHEELS[wi];
+    f.angle+=dt*f.speed;
+    f.wheel.rotation.z=f.angle;
+    const cosH=Math.cos(f.heading),sinH=Math.sin(f.heading);
+    for(let k=0;k<8;k++){
+      const a=f.angle+k*Math.PI/4;
+      const lx=Math.cos(a)*FERRIS_R,ly=FERRIS_CY+Math.sin(a)*FERRIS_R-1.55;
+      const wx=f.x+lx*cosH,wz=f.z-lx*sinH;
+      instDummy.rotation.set(0,f.heading,0);instDummy.scale.setScalar(1);
+      instDummy.position.set(wx,f.y+ly,wz);instDummy.updateMatrix();
+      ferrisCabins.setMatrixAt(wi*8+k,instDummy.matrix);
+      instDummy.rotation.set(0,f.heading+Math.PI/4,0);
+      instDummy.position.y=f.y+ly+1.68;instDummy.updateMatrix();
+      ferrisCabinRoofs.setMatrixAt(wi*8+k,instDummy.matrix);
+    }
+    for(let k=0;k<16;k++){
+      const a=f.angle+k*Math.PI/8;
+      const lx=Math.cos(a)*FERRIS_R,ly=FERRIS_CY+Math.sin(a)*FERRIS_R;
+      instDummy.rotation.set(0,0,0);instDummy.scale.setScalar(1);
+      instDummy.position.set(f.x+lx*cosH,f.y+ly,f.z-lx*sinH);
+      instDummy.updateMatrix();
+      ferrisBulbs.setMatrixAt(wi*16+k,instDummy.matrix);
+    }
+  }
+  ferrisCabins.instanceMatrix.needsUpdate=true;
+  ferrisCabinRoofs.instanceMatrix.needsUpdate=true;
+  ferrisBulbs.instanceMatrix.needsUpdate=true;
+  /* sky lanterns rise, sway and wrap over their towns */
+  for(let i=0;i<SKY_LANTERNS.length;i++){
+    const L=SKY_LANTERNS[i];
+    const t=(L.phase+S.time*L.speed)%1;
+    const a=L.ang+S.time*0.016;
+    L.x=L.cx+Math.cos(a)*L.rad+Math.sin(S.time*0.5+L.sway)*1.8;
+    L.z=L.cz+Math.sin(a)*L.rad+Math.cos(S.time*0.42+L.sway)*1.8;
+    L.y=L.baseY+15+t*42;
+    const s=0.75+Math.sin(t*Math.PI)*0.45;
+    instDummy.rotation.set(0,a,0);instDummy.scale.set(s,s*1.28,s);
+    instDummy.position.set(L.x,L.y,L.z);instDummy.updateMatrix();
+    lanternMesh.setMatrixAt(i,instDummy.matrix);
+  }
+  lanternMesh.instanceMatrix.needsUpdate=true;
+  instDummy.rotation.set(0,0,0);instDummy.scale.setScalar(1);
+  /* fireworks over the nearest port town (title camera watches Emas) */
+  fwTimer-=dt;
+  if(fwTimer<=0){
+    fwTimer=2.1+Math.random()*1.9;
+    let town=TOWNS[0],bd=1e18;
+    const fx0=S.mode==='title'?TOWNS[0].x:S.px,fz0=S.mode==='title'?TOWNS[0].z:S.pz;
+    for(const t of TOWNS){const d=(t.x-fx0)*(t.x-fx0)+(t.z-fz0)*(t.z-fz0);
+      if(d<bd){bd=d;town=t;}}
+    const shells=1+(Math.random()<0.45?1:0);
+    for(let s2=0;s2<shells;s2++)
+      fwShells.push({x:town.x+(Math.random()-0.5)*46,y:town.y+6,
+        z:town.z+(Math.random()-0.5)*46,vy:26+Math.random()*7,
+        fuse:1.25+Math.random()*0.55,delay:s2*0.38,
+        hex:FW_COLORS[Math.floor(Math.random()*FW_COLORS.length)]});
+  }
+  for(let i=fwShells.length-1;i>=0;i--){
+    const sh=fwShells[i];
+    if(sh.delay>0){sh.delay-=dt;continue;}
+    sh.y+=sh.vy*dt;sh.vy-=7*dt;sh.fuse-=dt;
+    if(Math.random()<0.75)burst(sh.x,sh.y,sh.z,0xffd166,1,0.6);
+    if(sh.fuse<=0){burstFirework(sh.x,sh.y,sh.z,sh.hex,0);fwShells.splice(i,1);}
+  }
+  let fwAlive=false;
+  for(let i=0;i<FW_MAX;i++){
+    if(fwLife[i]<=0)continue;
+    fwAlive=true;
+    fwLife[i]-=dt;
+    fwVel[i*3+1]-=6.8*dt;
+    fwVel[i*3]*=(1-0.32*dt);fwVel[i*3+2]*=(1-0.32*dt);
+    fwPos[i*3]+=fwVel[i*3]*dt;
+    fwPos[i*3+1]+=fwVel[i*3+1]*dt;
+    fwPos[i*3+2]+=fwVel[i*3+2]*dt;
+    if(fwLife[i]<=0)fwPos[i*3+1]=-999;
+  }
+  if(fwAlive)fwGeo.attributes.position.needsUpdate=true;
+}
+
 /* ---- v6 colossi: 12 distinct procedural guardians, one per island ----
    Each is assembled from ~16-22 shared-material primitives (pedestal,
    body, head, signature silhouette, glowing eyes, awaken orb + beam).
@@ -1288,6 +1630,8 @@ let blobStaticCount=0;
   for(const cp of canopySpots)spots.push({x:cp.x,y:cp.y+0.09,z:cp.z,r:3.1*cp.s});
   for(const c of COLOSSI)spots.push({x:c.x,y:c.y+0.12,z:c.z,r:11.2});
   for(const cart of CARAVAN)spots.push({x:cart.x,y:cart.y+0.09,z:cart.z,r:4.1});
+  for(const f of FERRIS_WHEELS)spots.push({x:f.x,y:Math.max(groundHeight(f.x,f.z),0.1)+0.12,z:f.z,r:8.2});
+  for(const si of SKY_ISLES)spots.push({x:si.x,y:Math.max(groundHeight(si.x,si.z),0.1)+0.1,z:si.z,r:si.topR*0.92});
   blobStaticCount=spots.length;
   const mesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,20),blobMat,spots.length);
   mesh.renderOrder=1;mesh.frustumCulled=false;
@@ -1326,6 +1670,7 @@ const colliders=[];
   for(const wr of WRECKS)add(wr.x,wr.z,4.2,'wreck');
   for(const c of COLOSSI)add(c.x,c.z,8.6,'colossus');
   for(const cart of CARAVAN)add(cart.x,cart.z,3.1,'caravan cart');
+  for(const f of FERRIS_WHEELS)add(f.x,f.z,5.6,'ferris wheel');
 })();
 const colliderGrid=new Map();
 for(const c of colliders){
@@ -2079,6 +2424,23 @@ function drawMap(ctx,size,big,W,H){
     ctx.lineTo(tx-s*0.55,ty+s*0.75);ctx.lineTo(tx-s*0.55,ty-s*0.1);
     ctx.lineTo(tx-s*0.85,ty-s*0.1);ctx.closePath();ctx.fill();
     ctx.strokeStyle='rgba(4,24,44,0.8)';ctx.lineWidth=2;ctx.stroke();}
+  for(const si of SKY_ISLES){ /* sky isles: cyan floating-isle markers */
+    const mx3=cx+si.x*scale,my3=cy+si.z*scale,ms2=big?8:5;
+    ctx.fillStyle='rgba(159,232,255,0.95)';
+    ctx.beginPath();ctx.ellipse(mx3,my3-ms2*0.35,ms2,ms2*0.42,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.moveTo(mx3-ms2*0.72,my3-ms2*0.1);ctx.lineTo(mx3+ms2*0.72,my3-ms2*0.1);
+    ctx.lineTo(mx3,my3+ms2);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(4,24,44,0.8)';ctx.lineWidth=1.6;ctx.stroke();}
+  for(const f of FERRIS_WHEELS){ /* ferris wheels: pink wheel markers */
+    const fx2=cx+f.x*scale,fy2=cy+f.z*scale,fr=big?7:4.5;
+    ctx.strokeStyle='#ff8fab';ctx.lineWidth=big?3:2;
+    ctx.beginPath();ctx.arc(fx2,fy2,fr,0,7);ctx.stroke();
+    ctx.beginPath();
+    for(let k=0;k<4;k++){const aa=k*Math.PI/4;
+      ctx.moveTo(fx2-Math.cos(aa)*fr,fy2-Math.sin(aa)*fr);
+      ctx.lineTo(fx2+Math.cos(aa)*fr,fy2+Math.sin(aa)*fr);}
+    ctx.stroke();
+    ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(fx2,fy2,2.2,0,7);ctx.fill();}
   const t=questTarget();
   ctx.strokeStyle='#ffd166';ctx.lineWidth=big?4:3;ctx.beginPath();
   ctx.moveTo(cx+S.px*scale,cy+S.pz*scale);ctx.lineTo(cx+t.x*scale,cy+t.z*scale);ctx.stroke();
@@ -2111,21 +2473,23 @@ function drawMap(ctx,size,big,W,H){
     ctx.fillStyle='#9fe8ff';ctx.font='bold 17px sans-serif';
     ctx.fillText('The tide redraws the map',40,130);
     ctx.fillText('every dawn.',40,152);
-    ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';
-    const rows=['12 islands · 12 colossi','12 port towns · 240 landmarks',
-      '72 quests · 120 treasures','144 shrines · 48 wrecks',
-      '24 gates · 240 shells','10 vessels · 24 balloons',
-      '144 stalls · 72 townfolk','1 ancient sea serpent'];
-    rows.forEach((r,i)=>ctx.fillText(r,40,196+i*34));
+    ctx.fillStyle='#fff';ctx.font='bold 19px sans-serif';
+    const rows=['12 islands · 12 colossi','12 sky isles · 12 ferris wheels',
+      '12 port towns · 240 landmarks','72 quests · 120 treasures',
+      '144 shrines · 48 wrecks','24 gates · 240 shells',
+      '10 vessels · 24 balloons','144 stalls · 36 sky lanterns',
+      '1 ancient sea serpent'];
+    rows.forEach((r,i)=>ctx.fillText(r,40,192+i*30));
     ctx.fillStyle='#ffd166';ctx.font='900 24px sans-serif';
     ctx.fillText(tideLevel()<-1.2?'🌊 LOW TIDE':'⛵ HIGH TIDE',w-296,66);
     ctx.fillStyle='#fff';ctx.font='bold 21px sans-serif';
     ctx.fillText(tideLevel()<-1.2?'ROAD OPEN':'SAIL THE LANES',w-296,96);
     ctx.font='bold 17px sans-serif';ctx.fillStyle='#dff6ff';
     const roads=['12 sandbar roads','walk them dry at low tide','sail over them at high tide','',
-      '◆ gold dot = quest target','◆ diamond = colossus','🏘 house = port town','● pink = treasure',
+      '◆ gold dot = quest target','◆ diamond = colossus','🏘 house = port town',
+      '☁ cyan isle = sky isle','🎡 pink wheel = ferris wheel','● pink = treasure',
       '● cyan = tide shrine','● orange = shipwreck','○ ring = regatta gate'];
-    roads.forEach((r,i)=>ctx.fillText(r,w-296,140+i*32));
+    roads.forEach((r,i)=>ctx.fillText(r,w-296,136+i*27));
   }else if(big){ctx.fillStyle='#dff6ff';ctx.font='bold 24px sans-serif';ctx.textAlign='left';
     ctx.fillText('NUSANTARA DRIFT — '+(tideLevel()<-1.2?'LOW TIDE — ROAD OPEN':'HIGH TIDE — SAIL'),24,40);
     ctx.font='bold 19px sans-serif';ctx.fillStyle='#dff6ff';
@@ -2517,6 +2881,7 @@ function step(dt){
     puff.m.scale.setScalar(0.75+t*1.5);puff.m.scale.y*=0.72;
     puff.m.material.opacity=0.55*(1-t*0.75);
   }
+  updateSkyFestival(dt);
   if(rainPts.visible){rainPts.position.set(S.px,seaY,S.pz);
     const pos=rainPts.geometry.attributes.position;
     for(let i=0;i<pos.count;i+=3){let y=pos.getY(i)-dt*55;if(y<0)y=90;pos.setY(i,y);}
@@ -2594,10 +2959,11 @@ $('playBtn').addEventListener('click',()=>startPlay(false));
 $('continueBtn').addEventListener('click',()=>startPlay(true));
 $('howBtn').addEventListener('click',()=>{
   $('panelCard').innerHTML=`<h2>HOW TO PLAY — NUSANTARA DRIFT</h2>
-  <p>You are the tide courier of a living archipelago: <b>12 islands, 12 port towns, 240 landmarks, 72 quests, 24 harbors, 10 vessels, 120 treasures, 144 tide shrines, 48 wrecks, 24 regatta gates, 240 shells, 24 hot-air balloons, 144 festival stalls, 12 colossi and one ancient sea serpent</b>, one sea that redraws the map every dawn.</p>
+  <p>You are the tide courier of a living archipelago: <b>12 islands, 12 sky isles, 12 ferris wheels, 12 port towns, 240 landmarks, 72 quests, 24 harbors, 10 vessels, 120 treasures, 144 tide shrines, 48 wrecks, 24 regatta gates, 240 shells, 24 hot-air balloons, 144 festival stalls, 36 sky lanterns, 12 colossi and one ancient sea serpent</b>, one sea that redraws the map every dawn.</p>
   <p><b>The twist:</b> the tide rises and falls all day. At <b>low tide</b>, golden sandbar roads rise between islands and you can walk them. At <b>high tide</b> they drown — board a vessel at a harbor and sail over. The map (M) shows which roads are true right now.</p>
   <p><b>Controls:</b> WASD / joystick move · drag to look · SHIFT sprint · SPACE jump · E talk, board, step ashore, awaken a colossus · M map · Q quest log.</p>
   <p><b>Colossi:</b> one named guardian towers over every island — Aurelion the Gilded Garuda, Karuna the Coral Turtle, Bintara the Star Owl and nine more. Walk up and press E to awaken each for coin; wake all 12 for the champion bonus.</p>
+  <p><b>Sky festival:</b> a floating sky isle with a waterfall, trees and glowing crystals bobs over every island, a turning ferris wheel stands beside every port town, fireworks burst over the nearest town and 36 sky lanterns rise into the evening.</p>
   <p><b>Quests:</b> 24 islanders give 72 chained quests — deliver parcels, light landmark beacons, gather tide shells and pearls. Follow the gold beam. Light all 240 landmarks, open 120 treasures, pray at 144 tide shrines, loot 48 wrecks, sail 24 regatta gates, collect 240 shells, discover all 12 islands.</p>
   <p>Day turns to night, weather rolls in, and your progress autosaves. Press anywhere to close.</p>`;
   $('panel').style.display='flex';
@@ -2645,15 +3011,15 @@ function stageShot(n){
       S.towns=new Set([0]);S.coins=370;wake([0]);
       const town=TOWNS[0],gar=COLOSSI[0];
       gar.g.scale.setScalar(1.5);gar.g.rotation.y=gar.heading-0.42;
-      camera.position.set(town.x+29,town.y+9,town.z+44);
-      camera.lookAt(town.x-43,town.y+7,town.z-6);
+      camera.position.set(town.x+40,town.y+15,town.z+60);
+      camera.lookAt(town.x-40,town.y+11,town.z-14);
       S.px=town.x-1;S.pz=town.z+46;S.py=groundHeight(S.px,S.pz);
       S.heading=Math.atan2(camera.position.x-S.px,camera.position.z-S.pz)-1.0;
       playerRig.g.scale.setScalar(1.5);applyPose(playerRig,'wave',2.2);
       for(let i=2;i<balloons.length;i++){balloons[i].cx+=700;balloons[i].cz-=700;}
       for(const gt1 of GATES)if(Math.hypot(gt1.x-camera.position.x,gt1.z-camera.position.z)<150){
         gt1.x+=500;gt1.z+=500;setGateMatrix(gt1,tideLevel(),S.time);}
-      const bal=balloons[0];bal.cx=town.x-17;bal.cz=town.z-58;bal.cy=town.y+35;
+      const bal=balloons[0];bal.cx=town.x-34;bal.cz=town.z-72;bal.cy=town.y+35;
       bal.r=3;bal.phase=0.3;bal.speed=0.001;
       const bal2=balloons[1];bal2.cx=town.x-118;bal2.cz=town.z-96;bal2.cy=town.y+44;
       bal2.r=6;bal2.phase=1.0;bal2.speed=0.001;
@@ -2667,6 +3033,11 @@ function stageShot(n){
       poseNPC(3,town.x+9,town.z-12,0.65,'wave',1.3);
       poseNPC(4,town.x+12,town.z+26,0.85,'carry',1.3);
       poseNPC(5,town.x-6,town.z+30,0.5,'dance',1.3);
+      burstFirework(town.x-72,town.y+44,town.z-66,0xffd166,0.55);
+      burstFirework(town.x+18,town.y+48,town.z-92,0xe63946,0.8);
+      for(let li=0;li<3;li++){const L=SKY_LANTERNS[li*12];
+        L.cx=town.x-26+li*22;L.cz=town.z-40-li*9;L.baseY=town.y;
+        L.rad=2;L.phase=0.32+li*0.17;L.speed=0.0001;}
       $('tideBanner').style.opacity=0;$('toast').style.opacity=0;
     }
     if(n===2){ /* aboard the Naga Laut at high tide, low side camera: vessel
@@ -2696,8 +3067,13 @@ function stageShot(n){
       for(let i=1;i<=7;i++)
         spawnWake(S.px-fx*(7+i*4.6),tideLevel()+0.38,S.pz-fz*(7+i*4.6),2.6+i*0.85);
       for(const w of wakePool)if(w.life>0)w.m.material.opacity=0.6;
-      camera.position.set(S.px-fx*6-rx*18,7.6,S.pz-fz*6-rz*18);
-      camera.lookAt(S.px+fx*26,7.2,S.pz+fz*26);
+      camera.position.set(S.px-fx*15-rx*25,12.5,S.pz-fz*15-rz*25);
+      camera.lookAt(S.px+fx*34,11.5,S.pz+fz*34);
+      burstFirework(TOWNS[2].x-40,TOWNS[2].y+40,TOWNS[2].z-30,0x35c4dd,0.55);
+      burstFirework(TOWNS[2].x+26,TOWNS[2].y+46,TOWNS[2].z-56,0xffd166,0.85);
+      for(let li=0;li<3;li++){const L=SKY_LANTERNS[2+li*12];
+        L.cx=TOWNS[2].x-18+li*20;L.cz=TOWNS[2].z-24-li*7;L.baseY=TOWNS[2].y;
+        L.rad=2;L.phase=0.3+li*0.18;L.speed=0.0001;}
       showTideBanner(true);$('toast').style.opacity=0;
     }
     if(n===3){ /* camera ON Sandbar Road 1 centreline at low tide, well
@@ -2738,6 +3114,7 @@ function stageShot(n){
       [tr.x,tr.z]=onRoad(0.435,-6.4);
       S.treasures.delete(tr.id);
       tr.y=groundHeight(tr.x,tr.z);setTreasureMatrix(tr,false);
+      burstFirework(B3.x-14,44,B3.z+6,0xfb8500,0.6);
       showTideBanner(true);$('toast').style.opacity=0;
     }
     if(n===4){S.hour=10.4;S.tidePhase=0.75;S.weather='Clear';S.quest=8;S.questStage='go';S.sailing=null;
@@ -2773,7 +3150,7 @@ if(SHOT)stageShot(SHOT);
 else{S.py=groundHeight(S.px,S.pz);setPlayHUD(false);refreshHUD();}
 requestAnimationFrame(frame);
 /* headless self-test hook */
-window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,TREASURES,SHRINES,WRECKS,GATES,TOWNS,FISH,townfolk,kites,chickens,dolphins,birds,shells,balloons,serpent,COLOSSI,CARAVAN,colliders,resolveCollisions,keys,vesselObjs,groundHeight,tideLevel,startPlay,interact,fish,step,showTideBanner,
+window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS,SANDBARS,TREASURES,SHRINES,WRECKS,GATES,TOWNS,FISH,townfolk,kites,chickens,dolphins,birds,shells,balloons,serpent,COLOSSI,CARAVAN,SKY_ISLES,FERRIS_WHEELS,SKY_LANTERNS,burstFirework,colliders,resolveCollisions,keys,vesselObjs,groundHeight,tideLevel,startPlay,interact,fish,step,showTideBanner,
   COUNTS:{islands:ISLANDS.length,towns:TOWNS.length,landmarks:LANDMARKS.length,quests:QUESTS.length,
     treasures:TREASURES.length,shrines:SHRINES.length,wrecks:WRECKS.length,
     gates:GATES.length,shells:shells.length,vessels:VESSELS.length,
@@ -2781,6 +3158,7 @@ window.__ND={joyVector,moveAngle,S,ISLANDS,LANDMARKS,HARBORS,NPCS,QUESTS,VESSELS
     townfolk:townfolk.length,kites:kites.length,chickens:chickens.length,fish:FISH.length,
     dolphins:dolphins.length,birds:birds.length,balloons:balloons.length,
     stalls:TOWNS.length*STALLS_PER_TOWN,serpent:1,colossi:COLOSSI.length,
+    skyIsles:SKY_ISLES.length,ferrisWheels:FERRIS_WHEELS.length,skyLanterns:SKY_LANTERNS.length,
     caravan:CART_COUNT,blobStatic:blobStaticCount,blobDynamic:107,colliders:colliders.length},
   drawCalls:()=>renderer.info.render.calls,
   renderOnce:()=>{renderer.render(scene,camera);return renderer.info.render.calls;}};
