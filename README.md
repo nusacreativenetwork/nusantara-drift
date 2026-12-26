@@ -1,4 +1,4 @@
-# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 colossi, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival stalls, 24 balloons, 1 sea serpent
+# NUSANTARA DRIFT: the tide redraws the map every dawn — 12 islands, 12 sky isles, 12 ferris wheels, 12 colossi, 12 port towns, 240 landmarks, 72 quests, 120 treasures, 144 festival stalls, 24 balloons, 36 sky lanterns, 1 sea serpent
 
 [![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/nusacreativenetwork/nusantara-drift/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
@@ -17,7 +17,14 @@ around a plaza, a bell tower, festival banner strings, lantern poles,
 **72 townfolk** wandering the lanes, **24 kites** over the roofs and
 **60 chickens** pecking the square. Every plaza is ringed by **144 festival
 night-market stalls** under striped canopies and lanterns, **24 hot-air
-balloons** drift over the rooftops, Pulau Api's volcano smokes for real, and
+balloons** drift over the rooftops, **36 sky lanterns** rise
+over the towns and **festival fireworks** burst over the nearest port
+town every few seconds. Above every island bobs a **floating sky isle**
+— Pulau Langit Emas, Api, Karang and nine more — a grassy rock cone
+with trees, glowing crystals, a gold-roofed sky shrine and a waterfall
+falling to the ground or sea below. Beside every port town turns a
+**festival ferris wheel** (Bianglala Kota Emas and eleven more) with
+eight upright colour cabins and a ring of bulbs. Pulau Api's volcano smokes for real, and
 **Naga Purba**, the ancient sea serpent, breaches beside the sailing lanes —
 sail close to sight it for coin. Towering over every island stands a named
 **colossus** — Aurelion the Gilded Garuda over Kota Emas, Karuna the Coral
@@ -33,6 +40,9 @@ all 12 towns, and press **F** at any shore to fish for **24 species**.
 | Content | Count | What it is |
 |---|---:|---|
 | Colossi | **12** | One named guardian per island, each a distinct silhouette: Aurelion the Gilded Garuda, Bara the Volcano Keeper, Karuna the Coral Turtle, Kabutara the Mist Stag, Rempana the Spice Elephant, Danura the Lake Naga, Pasirana the Dune Sphinx, Bambara the Bamboo Panda, Batara the Stone Rhino, Bintara the Star Owl, Ombara the Wave Whale, Senjara the Dusk Lighthouse Keeper. Press E at its pedestal to awaken it (+250 coins, lit beam, saved); all 12 = +1000 champion bonus |
+| Sky isles | **12** | Pulau Langit Emas, Api, Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — one floating isle above every island: grassy top with gold rim, rock-cone underside with a crystal tip, floating rock shards, six trees, five glowing crystals, a sky shrine, rim lanterns and a waterfall falling to the ground or sea; each bobs slowly |
+| Ferris wheels | **12** | Bianglala Kota Emas, Api, Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — one turning wheel beside every port town on a wooden platform with A-frame legs, ticket booth and lantern posts; eight upright colour cabins and 16 rim bulbs per wheel; the base is solid |
+| Sky lanterns & fireworks | **36 lanterns** | Three glowing sky lanterns rise, sway and wrap over every port town, and festival fireworks (rising shells, coloured bursts) go off over the nearest port town every few seconds |
 | Port towns | **12** | Kota Emas, Api, Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each a plaza with bell tower, 14 coloured buildings, market awnings, festival banners, lantern poles, wandering townfolk, kites and chickens; discover each for coin and XP |
 | Named islands | **12** | Pulau Emas (golden obelisk), Api (live volcano), Karang, Kabut, Rempah, Danau, Pasir, Bambu, Batu, Bintang, Ombak, Senja — each with its own biome palette, village, market stalls and biome props (bamboo groves, cacti, star crystals, coral, pines, spice sacks, lava cracks) |
 | Landmarks | **240** | 20 per island, every one uniquely named: 60 grand landmarks (lighthouses, temple gates, dragon statues, giant banyans, stone circles, windmills, waterfalls, coral arches, sky bridges, observatories, hot springs, volcano shrines) plus 180 named tide landmarks ringing every shore. Light one and its gold beam turns green |
@@ -54,8 +64,9 @@ all 12 towns, and press **F** at any shore to fish for **24 species**.
 | Weathers | **5** | Clear, golden breeze, rain squall, sea mist, storm — with real rain, fog and a day–night cycle with dawn/dusk grading, sun disc and stars |
 
 Plus: coins, XP and levels, island discovery (12/12), a live minimap, a
-dense labelled big map (M) plotting all 12 colossi, 240 landmarks, 120
-treasures, 144 shrines, 48 wrecks, 24 gates and the tide routes (island
+dense labelled big map (M) plotting all 12 colossi, 12 sky isles, 12
+ferris wheels, 240 landmarks, 120 treasures, 144 shrines, 48 wrecks,
+24 gates and the tide routes (island
 labels offset by hand so none overlap), compass, quest tracker
 with gold route beam, quest log with full collection counts (Q),
 step-by-step guide chip, autosave + Continue (saves from earlier versions
@@ -83,7 +94,7 @@ Three.js is bundled under `game/lib/`, the whole game is `game/src/game.js`.
 
 ## Architecture
 
-`DATA` (12 islands, 12 colossi, 12 port towns, 240 landmarks, 24 harbors, 24 NPCs, 72 townfolk, 72 quests,
+`DATA` (12 islands, 12 colossi, 12 sky isles, 12 ferris wheels, 36 sky lanterns, 12 port towns, 240 landmarks, 24 harbors, 24 NPCs, 72 townfolk, 72 quests,
 10 vessels, 12 sandbars, 120 treasures, 144 shrines, 48 wrecks, 24 regatta
 gates, 240 shells) → `WORLD BUILD` (heightfield terrain with vertex
 colours, villages, market stalls, biome props, foam rings, landmark /
@@ -101,7 +112,11 @@ objects, per-instance colour for lit/opened/prayed/cleared state), blob
 contact shadows under people, stalls, trees, colossi and vessels are two
 instanced disc sets, townfolk arms and balloon rigging are instanced,
 pulse animations update only instances near the player, and particles and
-wake are pooled with zero per-frame allocation.
+wake are pooled with zero per-frame allocation. The v7 sky festival is
+the same discipline: ferris cabins/roofs/bulbs and sky lanterns are
+instanced (96 + 96 + 192 + 36 instances, four draw calls), fireworks
+are one pooled additive points system, and sky isles share geometries
+and materials.
 
 ---
 
